@@ -4,6 +4,7 @@
 
 - Versión web, que se puede instalar en el móvil y usar sin cobertura.
 - iPhone y iPad: el selector admite todos los formatos y lo exportado se guarda con el menú de compartir.
+- Licencia: AGPL-3.0 o posterior (hasta ahora, GPL-3.0).
 - El lector de DWG necesita mucha menos memoria al arrancar.
 
 ## 0.8.1 — 22/12/2026

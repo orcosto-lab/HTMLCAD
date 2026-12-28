@@ -6,7 +6,7 @@ import { VERSION } from './estado.js';
 export function acercaDe() {
   const d = dialogo(`<h2>HTMLCAD <small>${VERSION}</small></h2>
     <p>Visor de archivos de topografía y CAD en un único HTML. Todo el procesado es local: los archivos no salen del equipo. Solo los mapas de fondo y las parcelas del Catastro se piden a servicios externos, y solo si los eliges. La posición del GPS y las anotaciones de campo (con sus fotos) no salen del dispositivo: las notas se guardan en este navegador hasta que las borres.</p>
-    <p>Software libre bajo la <b>Licencia Pública General de GNU, versión 3 o posterior</b>, sin ninguna garantía. Autoría: orcosto-lab (github.com/orcosto-lab).</p>
+    <p>Software libre bajo la <b>Licencia Pública General Affero de GNU (AGPL), versión 3 o posterior</b>, sin ninguna garantía. Autoría: orcosto-lab (github.com/orcosto-lab).</p>
     <h3>Botones</h3>
     <dl class="ayuda">
       <dt>☰</dt><dd>Muestra u oculta el panel de capas, con los archivos abiertos.</dd>
@@ -51,14 +51,14 @@ export function acercaDe() {
     <h3>Formatos</h3>
     <p><b>Abre:</b> puntos en texto (TXT, CSV, DAT, XYZ, PNT), DWG (2000 a 2018, con LibreDWG), DXF (R12 a 2018, texto y binario), LandXML (puntos, superficies, ejes, parcelas), GeoJSON, KML/KMZ, GPX, Shapefile (con su .dbf, .prj y .cpg, o en ZIP), GML de Catastro (parcelas y edificios), MDT en ESRI ASCII Grid y GeoTIFF, y ortofotos GeoTIFF (solo como fondo).<br><b>Exporta:</b> puntos en texto (PENZD, PNEZD…), DXF R12, KMZ/KML, GeoJSON, LandXML, Shapefile (ZIP), SVG y PNG de la vista.<br><b>Curvas de nivel</b> de cualquier superficie (MDT o TIN), con la equidistancia y las maestras que se elijan.</p>
     <h3>Edición y medición</h3>
-    <p>La hoja de edición de puntos procede de <b>NoteCAD</b> (orcosto-lab), bajo la misma licencia GPL-3.0. Los puntos de otros formatos se editan como un documento nuevo; el archivo original no se modifica. La herramienta Medir da valores en cuadrícula y sobre el elipsoide (corregidos con el factor de escala de la proyección).</p>
+    <p>La hoja de edición de puntos procede de <b>NoteCAD</b> (orcosto-lab). Los puntos de otros formatos se editan como un documento nuevo; el archivo original no se modifica. La herramienta Medir da valores en cuadrícula y sobre el elipsoide (corregidos con el factor de escala de la proyección).</p>
     <h3>Limitaciones</h3>
     <ul class="lista"><li>El CAD se trata como datos geométricos: no se reproducen sombreados, tipos de línea ni estilos de texto.</li>
     <li>No hay cambio de datum ni de cotas: ETRS89, WGS84 y SIRGAS se tratan como iguales (diferencias por debajo de 1 m).</li>
     <li>Los fondos del IGN y el Catastro cubren solo España (UTM 28-31 Norte). OpenStreetMap no admite uso intensivo; CARTO y los servicios propios necesitan tu clave o tu URL.</li>
     <li>GPS: la precisión es la del GPS del dispositivo (unos 3-5 m en un móvil, no la de una antena RTK). La posición se lleva al sistema del dibujo como ETRS89/WGS84: con un dibujo en ED50 sale desplazada unos 150-200 m. El rumbo viene de la brújula del móvil (error habitual de 5-15°, más junto a coches o estructuras metálicas) o, en marcha, del GPS; se corrige la convergencia de meridianos pero no la declinación magnética (0-2° en la Península).</li></ul>
     <h3>Código fuente</h3>
-    <p>HTMLCAD es software libre (GPL-3.0 o posterior). El código está en <a href="https://github.com/orcosto-lab/HTMLCAD" target="_blank" rel="noopener">github.com/orcosto-lab/HTMLCAD</a>.</p>
+    <p>HTMLCAD es software libre (AGPL-3.0 o posterior). El código está en <a href="https://github.com/orcosto-lab/HTMLCAD" target="_blank" rel="noopener">github.com/orcosto-lab/HTMLCAD</a>.</p>
     <h3>Componentes de terceros</h3>
     <ul class="lista"><li><b>three.js</b> 0.187.0 — licencia MIT. © 2010-2026 three.js authors.</li>
     <li><b>LibreDWG</b> (GNU, GPL-3.0) a través de <b>libredwg-web</b> 0.9.11 (mlightcad, GPL-3.0): lectura de DWG. <b>Compilación modificada</b> para HTMLCAD: se añade la función <code>dwg_object_get_unknown_bits</code> (lectura de los puntos COGO de Civil 3D) y se cambian dos opciones de enlace; LibreDWG no se modifica. Los cambios están en el código fuente de HTMLCAD (<code>fuente/vendor/libredwg-web</code>).</li>

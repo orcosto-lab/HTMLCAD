@@ -36,7 +36,7 @@ Emscripten 7 ya no acepta por defecto `wasmBinary`, y HTMLCAD pasa los bytes del
 - SHA-256 de los archivos usados en HTMLCAD (para comprobar que no han cambiado):
   - `libredwg-web.wasm`: `a60c267ff8bfe25a296649d294a39d18677c14a547a96aa7eb11671fe58adadf` (V0.8.2; hasta la V0.8.1: `37d77ce072af878004646388f2cfbdbeda9b58a56e489dd644cc8f88f856a833`
   - `libredwg-web.js`: `237c10283d80045a24751ff6ff45d39c00ee4205be52a1fd420640d3145c7a6c`
-- Licencia: LibreDWG y libredwg-web son GPL-3.0. Esta compilación está modificada (función añadida y cambios de enlace);
+- Licencia: LibreDWG y libredwg-web son GPL-3.0 (ver `LICENSE` en esta carpeta). Esta compilación está modificada (función añadida y cambios de enlace);
   el código de los cambios es este directorio, y se cita en «Acerca de» de HTMLCAD.
 
 ## Memoria inicial (V0.8.2, 28/12/2026)

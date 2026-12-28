@@ -2,7 +2,7 @@
   "name": "htmlcad-pruebas",
   "private": true,
   "description": "Dependencias de las pruebas en navegador de HTMLCAD",
-  "license": "GPL-3.0-or-later",
+  "license": "AGPL-3.0-or-later",
   "devDependencies": {
     "playwright-core": "1.63.0"
   }

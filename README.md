@@ -66,6 +66,8 @@ Hay una prueba de navegador por tema: `extremo-dwg`, `extremo-edicion`, `extremo
 
 ## Licencia
 
-[GPL-3.0 o posterior](LICENSE), sin ninguna garantía. Usa [LibreDWG](https://www.gnu.org/software/libredwg/) a través de [libredwg-web](https://github.com/mlightcad/libredwg-web) (GPL-3.0), [three.js](https://threejs.org) (MIT) y [geotiff.js](https://geotiffjs.github.io) (MIT). Los parámetros de las proyecciones proceden de la base de datos EPSG.
+[AGPL-3.0 o posterior](LICENSE), sin ninguna garantía. Puedes usarlo, cambiarlo y repartirlo. Si repartes una versión modificada o la ofreces por internet, tienes que dar también su código con esta misma licencia.
+
+Usa [LibreDWG](https://www.gnu.org/software/libredwg/) a través de [libredwg-web](https://github.com/mlightcad/libredwg-web) (GPL-3.0), [three.js](https://threejs.org) (MIT) y [geotiff.js](https://geotiffjs.github.io) (MIT). Los parámetros de las proyecciones proceden de la base de datos EPSG.
 
 AutoCAD, Civil 3D y DWG son marcas de Autodesk, que no tiene relación con este proyecto.
