@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Terreno sintético</name>
+  <Placemark><name>1</name><description>ARBOL</description><Point><coordinates>-3.70565912,40.41488182,598.665</coordinates></Point></Placemark>
+  <Placemark><name>2</name><description>ARBOL</description><Point><coordinates>-3.70486125,40.41539296,598.174</coordinates></Point></Placemark>
+  <Placemark><name>3</name><description>ARBOL</description><Point><coordinates>-3.70680453,40.41565639,608.978</coordinates></Point></Placemark>
+  <Placemark><name>4</name><description>TN</description><Point><coordinates>-3.70525892,40.41547156,597.920</coordinates></Point></Placemark>
+  <Placemark><name>5</name><description>ARBOL</description><Point><coordinates>-3.70533049,40.41473165,598.947</coordinates></Point></Placemark>
+  <Placemark><name>6</name><description>POZO</description><Point><coordinates>-3.70665106,40.41474621,607.480</coordinates></Point></Placemark>
+  <Placemark><name>7</name><description>TN</description><Point><coordinates>-3.70515722,40.41561349,600.332</coordinates></Point></Placemark>
+  <Placemark><name>8</name><description>TN</description><Point><coordinates>-3.70610068,40.4154555,605.493</coordinates></Point></Placemark>
+  <Placemark><name>9</name><description>Árbol grande</description><Point><coordinates>-3.70654593,40.41496213,604.152</coordinates></Point></Placemark>
+  <Placemark><name>10</name><description>BORDE</description><Point><coordinates>-3.70515251,40.41503958,593.810</coordinates></Point></Placemark>
+  <Placemark><name>11</name><description>TN</description><Point><coordinates>-3.70526938,40.4147057,599.234</coordinates></Point></Placemark>
+  <Placemark><name>12</name><description>BORDE</description><Point><coordinates>-3.70645518,40.41497447,604.104</coordinates></Point></Placemark>
+  <Placemark><name>13</name><description>POZO</description><Point><coordinates>-3.70491226,40.41510626,594.784</coordinates></Point></Placemark>
+  <Placemark><name>14</name><description>Árbol grande</description><Point><coordinates>-3.70667422,40.41505292,602.708</coordinates></Point></Placemark>
+  <Placemark><name>15</name><description>BORDE</description><Point><coordinates>-3.7052731,40.4148883,595.826</coordinates></Point></Placemark>
+  <Placemark><name>16</name><description>TN</description><Point><coordinates>-3.7052135,40.41541887,596.861</coordinates></Point></Placemark>
+  <Placemark><name>17</name><description>ARBOL</description><Point><coordinates>-3.70581147,40.41459347,605.395</coordinates></Point></Placemark>
+  <Placemark><name>18</name><description>TN</description><Point><coordinates>-3.70626711,40.41541168,605.992</coordinates></Point></Placemark>
+  <Placemark><name>19</name><description>TN</description><Point><coordinates>-3.70630371,40.41500703,603.357</coordinates></Point></Placemark>
+  <Placemark><name>20</name><description>TN</description><Point><coordinates>-3.7049798,40.41505584,594.450</coordinates></Point></Placemark>
+  <Placemark><name>21</name><description>ARBOL</description><Point><coordinates>-3.70660732,40.41464371,609.466</coordinates></Point></Placemark>
+  <Placemark><name>22</name><description>TN</description><Point><coordinates>-3.70719022,40.41484739,599.033</coordinates></Point></Placemark>
+  <Placemark><name>23</name><description>POZO</description><Point><coordinates>-3.70621739,40.4147611,606.902</coordinates></Point></Placemark>
+  <Placemark><name>24</name><description>POZO</description><Point><coordinates>-3.70607676,40.41519471,601.324</coordinates></Point></Placemark>
+  <Placemark><name>25</name><description>TN</description><Point><coordinates>-3.70576332,40.41541439,600.814</coordinates></Point></Placemark>
+  <Placemark><name>26</name><description>BORDE</description><Point><coordinates>-3.70589942,40.41507476,599.185</coordinates></Point></Placemark>
+  <Placemark><name>27</name><description>BORDE</description><Point><coordinates>-3.70563889,40.41486441,598.762</coordinates></Point></Placemark>
+  <Placemark><name>28</name><description>BORDE</description><Point><coordinates>-3.70495271,40.41474656,599.417</coordinates></Point></Placemark>
+  <Placemark><name>29</name><description>TN</description><Point><coordinates>-3.70507152,40.41529721,595.041</coordinates></Point></Placemark>
+  <Placemark><name>30</name><description>TN</description><Point><coordinates>-3.70570013,40.41534658,598.841</coordinates></Point></Placemark>
+  <Placemark><name>31</name><description>TN</description><Point><coordinates>-3.70531205,40.41539847,596.653</coordinates></Point></Placemark>
+  <Placemark><name>32</name><description>BORDE</description><Point><coordinates>-3.70534458,40.41581697,601.624</coordinates></Point></Placemark>
+  <Placemark><name>33</name><description>ARBOL</description><Point><coordinates>-3.70675861,40.41523205,602.531</coordinates></Point></Placemark>
+  <Placemark><name>34</name><description>ARBOL</description><Point><coordinates>-3.70517442,40.41524616,594.134</coordinates></Point></Placemark>
+  <Placemark><name>35</name><description>TN</description><Point><coordinates>-3.70700908,40.41572409,606.969</coordinates></Point></Placemark>
+  <Placemark><name>36</name><description>POZO</description><Point><coordinates>-3.70663218,40.41507643,602.846</coordinates></Point></Placemark>
+  <Placemark><name>37</name><description>TN</description><Point><coordinates>-3.70648113,40.41562819,610.345</coordinates></Point></Placemark>
+  <Placemark><name>38</name><description>BORDE</description><Point><coordinates>-3.7053082,40.41502471,594.051</coordinates></Point></Placemark>
+  <Placemark><name>39</name><description>ARBOL</description><Point><coordinates>-3.70718259,40.41489641,598.295</coordinates></Point></Placemark>
+  <Placemark><name>40</name><description>Árbol grande</description><Point><coordinates>-3.70526271,40.41554564,599.289</coordinates></Point></Placemark>
+  <Placemark><name>41</name><description>TN</description><Point><coordinates>-3.7058169,40.41563091,605.152</coordinates></Point></Placemark>
+  <Placemark><name>42</name><description>BORDE</description><Point><coordinates>-3.7071893,40.41480405,599.860</coordinates></Point></Placemark>
+  <Placemark><name>43</name><description>ARBOL</description><Point><coordinates>-3.70568371,40.41539631,599.545</coordinates></Point></Placemark>
+  <Placemark><name>44</name><description>Árbol grande</description><Point><coordinates>-3.70605782,40.41535359,603.157</coordinates></Point></Placemark>
+  <Placemark><name>45</name><description>BORDE</description><Point><coordinates>-3.70559293,40.4146465,602.252</coordinates></Point></Placemark>
+  <Placemark><name>46</name><description>BORDE</description><Point><coordinates>-3.70670665,40.41537751,605.144</coordinates></Point></Placemark>
+  <Placemark><name>47</name><description>TN</description><Point><coordinates>-3.70645273,40.41539083,606.235</coordinates></Point></Placemark>
+  <Placemark><name>48</name><description>TN</description><Point><coordinates>-3.70631538,40.41479779,606.748</coordinates></Point></Placemark>
+  <Placemark><name>49</name><description>Árbol grande</description><Point><coordinates>-3.70692691,40.41519617,600.384</coordinates></Point></Placemark>
+  <Placemark><name>50</name><description>POZO</description><Point><coordinates>-3.70555502,40.41517071,595.305</coordinates></Point></Placemark>
+  <Placemark><name>Borde de camino</name><LineString><coordinates>-3.7072029,40.41482083,599.330 -3.70696773,40.41487489,601.848 -3.70673248,40.41492065,603.718 -3.70649706,40.4149511,604.390 -3.70626144,40.41496166,603.656 -3.70602559,40.41495091,601.790 -3.70578955,40.41492075,599.503 -3.70555335,40.41487618,597.697 -3.70531707,40.41482446,597.127 -3.70508082,40.41477399,598.150 -3.70484466,40.41473296,600.662</coordinates></LineString></Placemark>
+  <Placemark><name>Parcela</name><Polygon><outerBoundaryIs><LinearRing><coordinates>-3.70719912,40.41446049 -3.70484196,40.41447489 -3.70485606,40.41582616 -3.70721327,40.41581176 -3.70719912,40.41446049</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+</Document></kml>

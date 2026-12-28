@@ -1,0 +1,904 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 1,
+    "codigo": "ARBOL",
+    "z": 598.665
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70565912,
+     40.41488182,
+     598.665
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 2,
+    "codigo": "ARBOL",
+    "z": 598.174
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70486125,
+     40.41539296,
+     598.174
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 3,
+    "codigo": "ARBOL",
+    "z": 608.978
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70680453,
+     40.41565639,
+     608.978
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 4,
+    "codigo": "TN",
+    "z": 597.92
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70525892,
+     40.41547156,
+     597.92
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 5,
+    "codigo": "ARBOL",
+    "z": 598.947
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70533049,
+     40.41473165,
+     598.947
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 6,
+    "codigo": "POZO",
+    "z": 607.48
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70665106,
+     40.41474621,
+     607.48
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 7,
+    "codigo": "TN",
+    "z": 600.332
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70515722,
+     40.41561349,
+     600.332
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 8,
+    "codigo": "TN",
+    "z": 605.493
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70610068,
+     40.4154555,
+     605.493
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 9,
+    "codigo": "Árbol grande",
+    "z": 604.152
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70654593,
+     40.41496213,
+     604.152
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 10,
+    "codigo": "BORDE",
+    "z": 593.81
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70515251,
+     40.41503958,
+     593.81
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 11,
+    "codigo": "TN",
+    "z": 599.234
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70526938,
+     40.4147057,
+     599.234
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 12,
+    "codigo": "BORDE",
+    "z": 604.104
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70645518,
+     40.41497447,
+     604.104
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 13,
+    "codigo": "POZO",
+    "z": 594.784
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70491226,
+     40.41510626,
+     594.784
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 14,
+    "codigo": "Árbol grande",
+    "z": 602.708
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70667422,
+     40.41505292,
+     602.708
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 15,
+    "codigo": "BORDE",
+    "z": 595.826
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.7052731,
+     40.4148883,
+     595.826
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 16,
+    "codigo": "TN",
+    "z": 596.861
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.7052135,
+     40.41541887,
+     596.861
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 17,
+    "codigo": "ARBOL",
+    "z": 605.395
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70581147,
+     40.41459347,
+     605.395
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 18,
+    "codigo": "TN",
+    "z": 605.992
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70626711,
+     40.41541168,
+     605.992
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 19,
+    "codigo": "TN",
+    "z": 603.357
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70630371,
+     40.41500703,
+     603.357
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 20,
+    "codigo": "TN",
+    "z": 594.45
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.7049798,
+     40.41505584,
+     594.45
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 21,
+    "codigo": "ARBOL",
+    "z": 609.466
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70660732,
+     40.41464371,
+     609.466
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 22,
+    "codigo": "TN",
+    "z": 599.033
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70719022,
+     40.41484739,
+     599.033
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 23,
+    "codigo": "POZO",
+    "z": 606.902
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70621739,
+     40.4147611,
+     606.902
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 24,
+    "codigo": "POZO",
+    "z": 601.324
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70607676,
+     40.41519471,
+     601.324
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 25,
+    "codigo": "TN",
+    "z": 600.814
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70576332,
+     40.41541439,
+     600.814
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 26,
+    "codigo": "BORDE",
+    "z": 599.185
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70589942,
+     40.41507476,
+     599.185
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 27,
+    "codigo": "BORDE",
+    "z": 598.762
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70563889,
+     40.41486441,
+     598.762
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 28,
+    "codigo": "BORDE",
+    "z": 599.417
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70495271,
+     40.41474656,
+     599.417
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 29,
+    "codigo": "TN",
+    "z": 595.041
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70507152,
+     40.41529721,
+     595.041
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 30,
+    "codigo": "TN",
+    "z": 598.841
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70570013,
+     40.41534658,
+     598.841
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 31,
+    "codigo": "TN",
+    "z": 596.653
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70531205,
+     40.41539847,
+     596.653
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 32,
+    "codigo": "BORDE",
+    "z": 601.624
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70534458,
+     40.41581697,
+     601.624
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 33,
+    "codigo": "ARBOL",
+    "z": 602.531
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70675861,
+     40.41523205,
+     602.531
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 34,
+    "codigo": "ARBOL",
+    "z": 594.134
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70517442,
+     40.41524616,
+     594.134
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 35,
+    "codigo": "TN",
+    "z": 606.969
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70700908,
+     40.41572409,
+     606.969
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 36,
+    "codigo": "POZO",
+    "z": 602.846
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70663218,
+     40.41507643,
+     602.846
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 37,
+    "codigo": "TN",
+    "z": 610.345
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70648113,
+     40.41562819,
+     610.345
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 38,
+    "codigo": "BORDE",
+    "z": 594.051
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.7053082,
+     40.41502471,
+     594.051
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 39,
+    "codigo": "ARBOL",
+    "z": 598.295
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70718259,
+     40.41489641,
+     598.295
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 40,
+    "codigo": "Árbol grande",
+    "z": 599.289
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70526271,
+     40.41554564,
+     599.289
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 41,
+    "codigo": "TN",
+    "z": 605.152
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.7058169,
+     40.41563091,
+     605.152
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 42,
+    "codigo": "BORDE",
+    "z": 599.86
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.7071893,
+     40.41480405,
+     599.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 43,
+    "codigo": "ARBOL",
+    "z": 599.545
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70568371,
+     40.41539631,
+     599.545
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 44,
+    "codigo": "Árbol grande",
+    "z": 603.157
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70605782,
+     40.41535359,
+     603.157
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 45,
+    "codigo": "BORDE",
+    "z": 602.252
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70559293,
+     40.4146465,
+     602.252
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 46,
+    "codigo": "BORDE",
+    "z": 605.144
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70670665,
+     40.41537751,
+     605.144
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 47,
+    "codigo": "TN",
+    "z": 606.235
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70645273,
+     40.41539083,
+     606.235
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 48,
+    "codigo": "TN",
+    "z": 606.748
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70631538,
+     40.41479779,
+     606.748
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 49,
+    "codigo": "Árbol grande",
+    "z": 600.384
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70692691,
+     40.41519617,
+     600.384
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "punto": 50,
+    "codigo": "POZO",
+    "z": 595.305
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.70555502,
+     40.41517071,
+     595.305
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "nombre": "Borde de camino"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -3.7072029,
+      40.41482083,
+      599.33
+     ],
+     [
+      -3.70696773,
+      40.41487489,
+      601.848
+     ],
+     [
+      -3.70673248,
+      40.41492065,
+      603.718
+     ],
+     [
+      -3.70649706,
+      40.4149511,
+      604.39
+     ],
+     [
+      -3.70626144,
+      40.41496166,
+      603.656
+     ],
+     [
+      -3.70602559,
+      40.41495091,
+      601.79
+     ],
+     [
+      -3.70578955,
+      40.41492075,
+      599.503
+     ],
+     [
+      -3.70555335,
+      40.41487618,
+      597.697
+     ],
+     [
+      -3.70531707,
+      40.41482446,
+      597.127
+     ],
+     [
+      -3.70508082,
+      40.41477399,
+      598.15
+     ],
+     [
+      -3.70484466,
+      40.41473296,
+      600.662
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "nombre": "Parcela"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -3.70719912,
+       40.41446049
+      ],
+      [
+       -3.70484196,
+       40.41447489
+      ],
+      [
+       -3.70485606,
+       40.41582616
+      ],
+      [
+       -3.70721327,
+       40.41581176
+      ],
+      [
+       -3.70719912,
+       40.41446049
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

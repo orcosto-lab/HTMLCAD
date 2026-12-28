@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="HTMLCAD crear-muestras" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="40.41488182" lon="-3.70565912"><ele>598.665</ele><name>1</name><desc>ARBOL</desc></wpt>
+  <wpt lat="40.41539296" lon="-3.70486125"><ele>598.174</ele><name>2</name><desc>ARBOL</desc></wpt>
+  <wpt lat="40.41565639" lon="-3.70680453"><ele>608.978</ele><name>3</name><desc>ARBOL</desc></wpt>
+  <wpt lat="40.41547156" lon="-3.70525892"><ele>597.920</ele><name>4</name><desc>TN</desc></wpt>
+  <wpt lat="40.41473165" lon="-3.70533049"><ele>598.947</ele><name>5</name><desc>ARBOL</desc></wpt>
+  <wpt lat="40.41474621" lon="-3.70665106"><ele>607.480</ele><name>6</name><desc>POZO</desc></wpt>
+  <wpt lat="40.41561349" lon="-3.70515722"><ele>600.332</ele><name>7</name><desc>TN</desc></wpt>
+  <wpt lat="40.4154555" lon="-3.70610068"><ele>605.493</ele><name>8</name><desc>TN</desc></wpt>
+  <wpt lat="40.41496213" lon="-3.70654593"><ele>604.152</ele><name>9</name><desc>Árbol grande</desc></wpt>
+  <wpt lat="40.41503958" lon="-3.70515251"><ele>593.810</ele><name>10</name><desc>BORDE</desc></wpt>
+  <wpt lat="40.4147057" lon="-3.70526938"><ele>599.234</ele><name>11</name><desc>TN</desc></wpt>
+  <wpt lat="40.41497447" lon="-3.70645518"><ele>604.104</ele><name>12</name><desc>BORDE</desc></wpt>
+  <wpt lat="40.41510626" lon="-3.70491226"><ele>594.784</ele><name>13</name><desc>POZO</desc></wpt>
+  <wpt lat="40.41505292" lon="-3.70667422"><ele>602.708</ele><name>14</name><desc>Árbol grande</desc></wpt>
+  <wpt lat="40.4148883" lon="-3.7052731"><ele>595.826</ele><name>15</name><desc>BORDE</desc></wpt>
+  <wpt lat="40.41541887" lon="-3.7052135"><ele>596.861</ele><name>16</name><desc>TN</desc></wpt>
+  <wpt lat="40.41459347" lon="-3.70581147"><ele>605.395</ele><name>17</name><desc>ARBOL</desc></wpt>
+  <wpt lat="40.41541168" lon="-3.70626711"><ele>605.992</ele><name>18</name><desc>TN</desc></wpt>
+  <wpt lat="40.41500703" lon="-3.70630371"><ele>603.357</ele><name>19</name><desc>TN</desc></wpt>
+  <wpt lat="40.41505584" lon="-3.7049798"><ele>594.450</ele><name>20</name><desc>TN</desc></wpt>
+  <trk><name>Borde de camino</name><trkseg>
+      <trkpt lat="40.41482083" lon="-3.7072029"><ele>599.330</ele></trkpt>
+      <trkpt lat="40.41487489" lon="-3.70696773"><ele>601.848</ele></trkpt>
+      <trkpt lat="40.41492065" lon="-3.70673248"><ele>603.718</ele></trkpt>
+      <trkpt lat="40.4149511" lon="-3.70649706"><ele>604.390</ele></trkpt>
+      <trkpt lat="40.41496166" lon="-3.70626144"><ele>603.656</ele></trkpt>
+      <trkpt lat="40.41495091" lon="-3.70602559"><ele>601.790</ele></trkpt>
+      <trkpt lat="40.41492075" lon="-3.70578955"><ele>599.503</ele></trkpt>
+      <trkpt lat="40.41487618" lon="-3.70555335"><ele>597.697</ele></trkpt>
+      <trkpt lat="40.41482446" lon="-3.70531707"><ele>597.127</ele></trkpt>
+      <trkpt lat="40.41477399" lon="-3.70508082"><ele>598.150</ele></trkpt>
+      <trkpt lat="40.41473296" lon="-3.70484466"><ele>600.662</ele></trkpt>
+  </trkseg></trk>
+</gpx>

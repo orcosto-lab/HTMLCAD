@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  HTMLCAD __VERSION__ — visor de archivos de topografía y CAD en un único HTML.
+  Copyright (C) 2026 orcosto-lab (github.com/orcosto-lab)
+
+  Este programa es software libre: puede redistribuirlo y/o modificarlo según los términos de la
+  Licencia Pública General de GNU publicada por la Free Software Foundation, versión 3 o (a su elección)
+  cualquier versión posterior. Se distribuye SIN NINGUNA GARANTÍA. Ver <https://www.gnu.org/licenses/>.
+  Las licencias de los componentes de terceros se citan en "Acerca de" y al final del código.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTMLCAD</title><!--__WEB__-->
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<header id="barra">
+  <button id="bCapas" class="activo" title="Mostrar u ocultar el panel de capas (y el de medir)" aria-expanded="true">☰</button>
+  <span class="marca">HTML<span>CAD</span></span>
+  <label id="bAbrir" class="boton" for="entrada" tabindex="0" role="button" title="Abrir archivos (también se pueden arrastrar a la ventana)">Abrir…</label>
+  <input id="entrada" type="file" multiple class="oculto">
+  <span class="sep"></span>
+  <button id="bVista" title="Cambiar entre planta y 3D"><span class="largo">Vista: </span>planta</button>
+  <button id="bAjustar" title="Ajustar la vista a todo (también con doble clic)">Ajustar</button>
+  <span class="sep"></span>
+  <button id="bConfig" title="Configuración de la vista, el dibujo y el fondo" aria-expanded="false">⚙<span class="largo"> Configuración</span></button>
+  <button id="bSistema" title="Sistema de coordenadas de la vista">Sistema</button>
+  <span class="hueco"></span>
+  <button id="bGps" class="campo" title="Mi posición (GPS del dispositivo): 1.º la muestra y la sigue; 2.º, si has movido la vista, vuelve a seguirla; 3.º la apaga">GPS</button>
+  <button id="bNotas" class="campo" title="Anotaciones de campo: puntos con nota y fotos, en tu posición o tocando el dibujo">Notas</button>
+  <button id="bMedir" title="Medir distancias, polilíneas, áreas y ángulos">Medir</button>
+  <button id="bTabla" title="Tabla de atributos de la capa elegida">Tabla</button>
+  <button id="bExportar" title="Exportar a otro formato" disabled>Exportar…</button>
+  <button id="bPantalla" title="Pantalla completa (en el móvil, además, fija la vista en horizontal)" hidden>⛶</button>
+  <button id="bAcerca" title="Acerca de HTMLCAD"><span class="largo">Acerca de</span><span class="corto">?</span></button>
+</header>
+<div id="config" hidden>
+  <div class="config-cab"><span>Configuración</span><button id="configCerrar" class="mini" title="Cerrar (Esc)">✕</button></div>
+  <h3>Vista</h3>
+  <label id="exag" class="fila" title="Exageración vertical en 3D (solo cambia la vista)">Z × (3D) <select id="selExag" disabled><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
+  <label id="velGiro" class="fila" title="Velocidad del giro en 3D al arrastrar (100 % = una vuelta por cada alto de la ventana)">Giro (3D) <input id="opGiro" type="range" min="10" max="100" step="5" value="50"><span id="opGiroV">50 %</span></label>
+  <label id="velZoom" class="fila" title="Velocidad del zoom con la rueda del ratón">Zoom <input id="opZoom" type="range" min="10" max="100" step="5" value="50"><span id="opZoomV">50 %</span></label>
+  <h3>Dibujo</h3>
+  <label id="relleno" class="fila" title="Opacidad del relleno de polígonos y sombreados (0 = sin relleno, solo el contorno)">Relleno <input id="opRelleno" type="range" min="0" max="100" value="22"><span id="opRellenoV">22 %</span></label>
+  <label class="fila" title="Mostrar el número de cada punto">Etiquetas <input type="checkbox" id="chkEtiq"></label>
+  <h3>Fondo</h3>
+  <label class="fila" title="Mapa de fondo (se pide a un servicio externo)">Mapa <select id="selFondo"></select></label>
+  <label class="fila" title="Parcelas del Catastro encima del mapa (España; se piden al Catastro)">Catastro <input type="checkbox" id="chkCatastro"></label>
+  <div class="fila"><button id="bFondoAjustes" class="mini" title="Clave de CARTO y URL de un servicio de teselas propio">⚙ Claves y URL propia…</button></div>
+  <label id="opFondoF" class="fila" title="Opacidad del fondo" hidden>Opacidad <input id="opFondo" type="range" min="10" max="100" value="100"><span></span></label>
+</div>
+<div id="cuerpo">
+  <aside id="panel">
+    <div class="panel-titulo"><span id="panelTitulo">Capas</span><span id="ordenArch" hidden><select id="ordenPor" title="Ordenar la lista de archivos"><option value="llegada">Llegada</option><option value="nombre">Nombre</option><option value="fecha">Fecha</option><option value="puntos">Puntos</option><option value="elementos">Elementos</option><option value="formato">Formato</option></select><button id="ordenSentido" class="mini"></button></span><button id="panelPlegar" class="mini" title="Ocultar el panel">◂</button></div>
+    <div id="capas"></div>
+    <div id="medida" hidden>
+      <div class="med-cab"><span id="medModos"></span><button id="medCerrar" class="mini" title="Salir de la medición (Esc)">✕</button></div>
+      <div class="med-opc"><label class="chk" title="Engancha a puntos y vértices; con Mayúsculas pulsada se mide libre"><input type="checkbox" id="medEng" checked> Enganchar</label><select id="medUnid" title="Unidades de los ángulos: sexagesimal (° ′ ″), centesimal (g) o ambas"></select></div>
+      <div class="med-opc"><button id="medNueva" class="mini">Nueva</button><button id="medDeshacer" class="mini" title="Quita el último punto (Retroceso)">Deshacer</button><button id="medTerminar" class="mini" title="Termina la polilínea o el área (Intro o doble clic)">Terminar</button></div>
+      <div class="med-opc"><button id="medGuardar" class="mini" title="Guarda la medición terminada en su propia capa del archivo «Mediciones» (Linea01, Polilinea01, Area01, Angulo01…), con la línea y sus vértices como puntos; se puede exportar">Guardar como capa</button></div>
+      <div id="medRes"></div>
+      <div class="nota">Clic: añadir punto · Doble clic o Intro: terminar · Retroceso: quitar el último · Mayús: sin enganche · Esc: nueva / salir</div>
+    </div>
+  </aside>
+  <div id="centro">
+    <main id="lienzo">
+      <div id="vacio"><b>HTMLCAD</b><br>Arrastra aquí archivos de topografía o CAD<br><small>TXT/CSV de puntos · DWG · DXF · LandXML · GeoJSON · KML/KMZ · GPX · Shapefile · GML de Catastro · MDT (ASC, GeoTIFF) · ortofotos</small></div>
+      <div id="gpsInfo" hidden></div>
+      <div id="ficha" hidden><div class="ficha-cab"><span class="ficha-titulo"></span><button class="cerrar mini" title="Cerrar (Esc)">✕</button></div><div class="ficha-cuerpo"></div></div>
+    </main>
+    <section id="tabla" hidden></section>
+    <section id="hoja" hidden></section>
+  </div>
+</div>
+<footer id="estado"><span id="msg">Listo.</span><span id="coord"></span></footer>
+<div id="aviso"></div>
+<script>
+/*__JS__*/
+</script>
+<!--__MODULOS__-->
+</body>
+</html>

@@ -1,0 +1,20 @@
+--- a/bindings/javascript/script/build-wasm.mjs	2026-12-13 17:35:58.848843100 +0100
++++ b/bindings/javascript/script/build-wasm.mjs	2026-12-13 17:35:58.894722800 +0100
+@@ -35,7 +35,7 @@
+   fail(`Missing ${buildDir}. Run: pnpm build:prepare && pnpm build:obj`)
+ }
+ 
+-const emcc = which('emcc')
++const emcc = which('em++') // HTMLCAD: em++ como enlazador (con emcc faltan símbolos de C++, typeinfo)
+ if (!emcc) fail('emcc not found. Source emsdk_env.sh first.')
+ 
+ // emcc lives at <emsdk>/upstream/emscripten/emcc; wasm-opt at <emsdk>/upstream/bin/
+@@ -136,6 +136,8 @@
+   '-s',
+   'EXPORT_NAME=createModule',
+   '-sEXPORTED_RUNTIME_METHODS=FS,ENV,ccall,cwrap,UTF8ToString,stringToNewUTF8,setValue',
++  // HTMLCAD: Emscripten 7 ya no acepta wasmBinary por defecto, y HTMLCAD pasa así los bytes del WASM
++  '-sINCOMING_MODULE_JS_API=wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,noInitialRun,onAbort',
+   '--emit-tsd',
+   path.join(buildDir, 'libredwg-web.d.ts')
+ ]
