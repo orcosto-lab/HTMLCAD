@@ -4,6 +4,7 @@ import codigo from 'trabajador:codigo';
 import { leer } from '../lectores/index.js';
 import { curvasDeNivel } from '../nucleo/curvas.js';
 import { cargarModulo } from '../modulos.js';
+import { escribirDwg } from '../escritores/dwg.js';
 
 let trabajador = null, fallo = false, siguiente = 1;
 const recEnviado = new Set(); // motores ya enviados al trabajador
@@ -24,7 +25,7 @@ function obtener() {
       const p = pendientes.get(e.data.id);
       if (!p) return;
       pendientes.delete(e.data.id);
-      if (e.data.ok) p.ok(e.data.archivo ?? e.data.resultado); else p.ko(new Error(e.data.error));
+      if (e.data.ok) p.ok(e.data.resultado); else p.ko(new Error(e.data.error));
     };
     trabajador.onerror = (e) => {
       // fallo del propio trabajador: rechazar lo pendiente y leer en la página a partir de ahora
@@ -41,27 +42,30 @@ function obtener() {
 export async function leerArchivo(tipo, file, opciones) {
   const bytes = await file.arrayBuffer();
   const rec = RECURSOS[tipo] ? await RECURSOS[tipo]() : null;
-  const t = obtener();
-  if (!t) return leer(tipo, file.name, bytes, opciones, rec);
-  return new Promise((ok, ko) => {
-    const id = siguiente++;
-    // si el trabajador falla, se vuelve a leer el archivo y se procesa en la página
-    pendientes.set(id, { ok, ko, reintentar: () => file.arrayBuffer().then((b) => leer(tipo, file.name, b, opciones, rec)).then(ok, ko) });
-    const msg = { id, tipo, nombre: file.name, bytes, opciones };
-    if (rec && !recEnviado.has(tipo)) { msg.rec = rec; recEnviado.add(tipo); } // se copia (no se transfiere): la página lo conserva por si el trabajador falla
-    t.postMessage(msg, [bytes]);
-  });
+  const mensaje = { tarea: 'leer', tipo, nombre: file.name, bytes, opciones };
+  if (rec && obtener() && !recEnviado.has(tipo)) { mensaje.rec = rec; recEnviado.add(tipo); } // se copia (no se transfiere): la página lo conserva por si el trabajador falla
+  // si el trabajador falla, sus bytes ya no están aquí: se vuelve a leer el archivo
+  return enTrabajador(mensaje, async () => leer(tipo, file.name, bytes.byteLength ? bytes : await file.arrayBuffer(), opciones, rec), [bytes]);
 }
 
 export const enSegundoPlano = () => !!obtener();
 
-/** Curvas de nivel en el trabajador (la página no se congela con un MDT grande); sin trabajador, en la página. */
-export function calcularCurvas(sup, op) {
-  const t = obtener();
-  if (!t) return Promise.resolve().then(() => curvasDeNivel(sup, op));
+/** Hace una tarea en el trabajador; sin él o si falla, en la página con enPagina. El mensaje se copia, salvo lo que diga transferir. */
+function enTrabajador(mensaje, enPagina, transferir = []) {
+  const t = obtener(), local = async () => enPagina();
+  if (!t) return local();
   return new Promise((ok, ko) => {
     const id = siguiente++;
-    pendientes.set(id, { ok, ko, reintentar: () => Promise.resolve().then(() => curvasDeNivel(sup, op)).then(ok, ko) });
-    t.postMessage({ id, tarea: 'curvas', sup, op }); // la superficie se copia: la página la sigue usando
+    pendientes.set(id, { ok, ko, reintentar: () => local().then(ok, ko) });
+    t.postMessage({ id, ...mensaje }, transferir);
   });
+}
+
+/** Curvas de nivel (la página no se congela con un MDT grande). */
+export const calcularCurvas = (sup, op) => enTrabajador({ tarea: 'curvas', sup, op }, () => curvasDeNivel(sup, op));
+
+/** DWG a partir de los datos de prepararDwg. */
+export async function guardarDwg(datos) {
+  const wasm = await cargarModulo('escritor-dwg');
+  return enTrabajador({ tarea: 'dwg', wasm, datos }, () => escribirDwg(wasm, datos));
 }

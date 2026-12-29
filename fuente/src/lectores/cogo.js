@@ -2,9 +2,11 @@
 // Cada entidad AECC_COGO_POINT solo guarda su dibujo (proxy); el número, las coordenadas y la descripción
 // de todos los puntos están juntos en un objeto AECC_POINT_NODE. Formato deducido por análisis de archivos
 // y verificado contra Civil 3D 2021 (ver pruebas/civil3d/FORMATO_COGO.md):
-//   ... BL nPuntos, 10 bits, nPuntos × { BD este, BD norte, BD cota, BL número, 28 bits },
-//   BL nDescripciones, nDescripciones × { BL número, BL identificador del texto [, texto antes de DWG 2007] }, ...
-//   En 2007 y posteriores, los textos van al final del objeto, en el mismo orden.
+//   ... BL nPuntos, nPuntos × { BL 1, BD este, BD norte, BD cota, BL número, BS marca },
+//   BL n, n × BL número (con estilo propio), BL n, n × BL número (con etiqueta propia),
+//   BL n, n × { BL número, BL identificador del texto } de los formatos de descripción, y otra igual de los nombres,
+//   BL n, n × { BL identificador, BL número } (otra vez los nombres), BL n, n × { BL número, BL identificador } de las
+//   descripciones, ... En 2007 y posteriores, los textos van al final del objeto, en el mismo orden; antes, tras su identificador.
 // Cada grupo es un AECC_POINT_PG (sus números de punto); su nombre está en su consulta (AECC_QUERY_STATEMENT),
 // a la que apunta.
 // Los bits llegan tal cual los deja LibreDWG (unknown_bits: el objeto tras sus datos comunes), con la función
@@ -33,7 +35,8 @@ function textosDeTabla(b, desde, ids) {
   const repartir = (t) => { let k = 0; return t && ids.map((id) => (propio(id) ? t[k++] : undefined)); };
   const flujo = flujoTextos(b);
   // la primera cadena del objeto es otro dato (vacía en los dibujos vistos)
-  if (flujo?.length === propios.length + 1 && coherentes(propios, flujo.slice(1))) return repartir(flujo.slice(1));
+  const suyos = flujo?.slice(1, propios.length + 1); // detrás pueden ir los textos de las propiedades de usuario
+  if (suyos?.length === propios.length && coherentes(propios, suyos)) return repartir(suyos);
   return repartir(buscarTextos(b, desde, propios));
 }
 
@@ -49,21 +52,57 @@ function buscarTextos(b, desde, ids) {
   return null;
 }
 
-// marca fija al principio de los 28 bits que siguen a cada punto (vista igual en todos los DWG analizados, 2004 y 2018)
-const MARCA_PUNTO = 0b0000100000000001;
+// principio de la marca que sigue a cada punto (vista igual en todos los DWG analizados, 2004 y 2018)
+const MARCA_PUNTO = 0b0000100000000001, BITS_MARCA = 18;
+const SIN_COTA = -1e19; // Civil 3D guarda -1e20 en un punto sin cota
 
 /** Lee nP registros de punto desde la posición i; null si alguno no cuadra (marca, números repetidos, valores no finitos). */
 function registros(b, i, nP) {
   const puntos = [], porNumero = new Map();
   for (let k = 0; k < nP; k++) {
-    let x, y, z, num;
-    [x, i] = b.BD(i); [y, i] = b.BD(i); [z, i] = b.BD(i); [num, i] = b.BL(i);
-    if (![x, y, z, num].every(Number.isFinite) || i + 28 > b.n || b.num(i, 16) !== MARCA_PUNTO || porNumero.has(num)) return null;
-    i += 28;
-    const p = { numero: num, x, y, z, descripcion: '' };
+    let uno, x, y, z, num;
+    [uno, i] = b.BL(i); [x, i] = b.BD(i); [y, i] = b.BD(i); [z, i] = b.BD(i); [num, i] = b.BL(i);
+    if (uno !== 1 || ![x, y, z, num].every(Number.isFinite) || i + BITS_MARCA > b.n || b.num(i, 16) !== MARCA_PUNTO || porNumero.has(num)) return null;
+    i += BITS_MARCA;
+    const p = { numero: num, x, y, z: z > SIN_COTA ? z : NaN, descripcion: '', nombre: '' };
     puntos.push(p); porNumero.set(num, p);
   }
   return { puntos, porNumero, fin: i };
+}
+
+/**
+ * Listas que siguen a los puntos, hasta la de descripciones: { nums, ids, textos (undefined los internos), formatos, nombres:
+ * cuántas de las primeras entradas son de cada uno (los nombres van dos veces) }. null si algo no cuadra; con `textos` null
+ * si solo falta saber qué texto es de cada punto.
+ */
+function tablas(b, i, porNumero, dec) {
+  const nums = [], ids = [], tam = [];
+  let enLinea = [];
+  const contar = () => { const [n, j] = b.BL(i); i = j; return n !== null && n <= porNumero.size ? n : -1; };
+  const numero = () => { const [n, j] = b.BL(i); i = j; return porNumero.has(n) ? n : null; };
+  const identificador = () => {
+    const [id, j] = b.BL(i); i = j;
+    if (id === null || !dec) return id;
+    const c = cadena(b, i, dec);
+    if (!c) return null;
+    enLinea.push(c[0]); i = c[1];
+    return id;
+  };
+  for (let l = 0; l < 2; l++) { const n = contar(); if (n < 0) return null; for (let k = 0; k < n; k++) if (numero() === null) return null; }
+  for (const alReves of [false, false, true, false]) {
+    const n = contar();
+    if (n < 0) return null;
+    for (let k = 0; k < n; k++) {
+      let num, id;
+      if (alReves) { id = identificador(); num = numero(); } else { num = numero(); id = identificador(); }
+      if (num === null || id === null) return null;
+      nums.push(num); ids.push(id);
+    }
+    tam.push(n);
+  }
+  if (!dec) enLinea = textosDeTabla(b, i, ids);
+  else if (!coherentes(ids, enLinea)) enLinea = null;
+  return { nums, ids, textos: enLinea, formatos: tam[0], nombres: tam[1] };
 }
 
 /**
@@ -73,7 +112,7 @@ function registros(b, i, nP) {
  * @param {Uint8Array} u8 bits del objeto (unknown_bits) @param {number} numbits
  * @param {number} nCogo número de entidades AECC_COGO_POINT del dibujo
  * @param {{utf16?: boolean, codificacion?: string}} op
- * @returns {{puntos: {numero, x, y, z, descripcion}[], avisos: string[]} | null}
+ * @returns {{puntos: {numero, x, y, z (NaN: sin cota), descripcion, nombre}[], avisos: string[]} | null}
  */
 export function leerNodoPuntos(u8, numbits, nCogo, op = {}) {
   const b = new Bits(u8, numbits), avisos = [];
@@ -81,34 +120,22 @@ export function leerNodoPuntos(u8, numbits, nCogo, op = {}) {
   for (let k = 16; k < 80; k++) { const [v] = b.BL(k); if (b.cod(k) !== 2 && v > 0 && v < 1e7) cand.push([k, v]); }
   cand.sort((p, q) => (q[1] === nCogo) - (p[1] === nCogo)); // primero los que coinciden con los puntos dibujados
   let r = null;
-  for (const [k, v] of cand) { r = registros(b, b.BL(k)[1] + 10, v); if (r) break; }
+  for (const [k, v] of cand) { r = registros(b, b.BL(k)[1], v); if (r) break; }
   if (!r) return null;
   const { puntos, porNumero } = r;
-  const [nd, j0] = b.BL(r.fin); // tabla de descripciones
-  if (nd && nd <= puntos.length) {
-    const dec = op.utf16 ? null : decodificador8(op);
-    const nums = [], ids = [];
-    let textos = [], j = j0;
-    while (nums.length < nd) {
-      const [n, j2] = b.BL(j), [id, j3] = b.BL(j2); j = j3;
-      if (!porNumero.has(n) || id === null) break;
-      if (dec) { const c = cadena(b, j, dec); if (!c) break; textos.push(c[0]); j = c[1]; }
-      nums.push(n); ids.push(id);
+  const t = tablas(b, r.fin, porNumero, op.utf16 ? null : decodificador8(op));
+  if (t?.textos) {
+    const sinTexto = [], internos = new Set();
+    for (let k = t.formatos; k < t.formatos + t.nombres; k++) porNumero.get(t.nums[k]).nombre = t.textos[k] || '';
+    for (let k = t.formatos + 2 * t.nombres; k < t.nums.length; k++) {
+      const n = t.nums[k];
+      let d = t.textos[k];
+      if (!d && !propio(t.ids[k])) { d = INTERNOS.get(t.ids[k]); if (d) internos.add(n); else sinTexto.push(n); }
+      porNumero.get(n).descripcion = d || '';
     }
-    if (nums.length < nd) textos = null;
-    else if (!dec) textos = textosDeTabla(b, j, ids);
-    else if (!coherentes(ids, textos)) textos = null;
-    if (textos) {
-      const sinTexto = [], internos = new Set();
-      nums.forEach((n, k) => {
-        let t = textos[k];
-        if (!t && !propio(ids[k])) { t = INTERNOS.get(ids[k]); if (t) internos.add(n); else sinTexto.push(n); }
-        porNumero.get(n).descripcion = t || '';
-      });
-      if (internos.size) avisos.push(`${internos.size} punto${internos.size > 1 ? 's' : ''} COGO con la descripción «${[...new Set([...internos].map((n) => porNumero.get(n).descripcion))].join('», «')}» deducida: Civil 3D guarda ese texto solo como un número interno.`);
-      if (sinTexto.length) avisos.push(`${sinTexto.length} punto${sinTexto.length > 1 ? 's' : ''} COGO sin descripción aquí, aunque en Civil 3D la tiene${sinTexto.length > 1 ? 'n' : ''}: es un texto interno de Civil 3D que el dibujo no guarda (${lista(sinTexto)}).`);
-    } else avisos.push('No se han podido leer las descripciones de los puntos COGO.');
-  }
+    if (internos.size) avisos.push(`${internos.size} punto${internos.size > 1 ? 's' : ''} COGO con la descripción «${[...new Set([...internos].map((n) => porNumero.get(n).descripcion))].join('», «')}» deducida: Civil 3D guarda ese texto solo como un número interno.`);
+    if (sinTexto.length) avisos.push(`${sinTexto.length} punto${sinTexto.length > 1 ? 's' : ''} COGO sin descripción aquí, aunque en Civil 3D la tiene${sinTexto.length > 1 ? 'n' : ''}: es un texto interno de Civil 3D que el dibujo no guarda (${lista(sinTexto)}).`);
+  } else avisos.push('No se han podido leer las descripciones de los puntos COGO.');
   return { puntos, avisos };
 }
 

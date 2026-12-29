@@ -93,14 +93,14 @@ export function recuento(c) {
 }
 
 /** Aplica una transformación (x,y)→[x',y'] a todas las coordenadas de una capa (copia). */
-export function transformarCapa(capa, f) {
+export function transformarCapa(capa, f, escala) {
   const t = (a) => { const o = new Float64Array(a.length); for (let i = 0; i < a.length; i += 3) { const r = f(a[i], a[i + 1]); o[i] = r[0]; o[i + 1] = r[1]; o[i + 2] = a[i + 2]; } return o; };
   return {
     ...capa,
     puntos: { xyz: t(capa.puntos.xyz), attr: capa.puntos.attr },
     lineas: capa.lineas.map((l) => ({ ...l, xyz: t(l.xyz) })),
     poligonos: capa.poligonos.map((p) => ({ ...p, anillos: p.anillos.map(t) })),
-    textos: capa.textos.map((x) => { const r = f(x.x, x.y); return { ...x, x: r[0], y: r[1] }; }),
+    textos: capa.textos.map((x) => { const r = f(x.x, x.y); return { ...x, x: r[0], y: r[1], altura: x.altura * escala }; }),
     tin: capa.tin ? { xyz: t(capa.tin.xyz), tri: capa.tin.tri } : null,
   };
 }

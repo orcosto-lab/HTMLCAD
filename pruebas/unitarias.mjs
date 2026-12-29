@@ -651,9 +651,9 @@ console.log('DWG (LibreDWG)');
       // como en un DWG real; si no, solo los textos seguidos
       const nodo = (asig, utf16, op = {}) => {
         const { idVacio = id(200, false), cola = '', flujo = false, txt = TXT } = op;
-        let s = '0'.repeat(37) + BLb(asig.length) + '0'.repeat(10);
-        asig.forEach((_, k) => { s += BDb(1000.5 + k) + BDb(2000.5 + k) + BDb(10.25 + k) + BLb(k + 1) + '0000100000000001000100000001'; });
-        s += BLb(asig.length);
+        let s = '0'.repeat(37) + BLb(asig.length);
+        asig.forEach((_, k) => { s += BLb(1) + BDb(1000.5 + k) + BDb(2000.5 + k) + BDb(10.25 + k) + BLb(k + 1) + '000010000000000100'; });
+        s += '10'.repeat(5) + BLb(asig.length); // sin estilos, etiquetas, formatos ni nombres propios
         const texto = (t) => (utf16 ? (t.length > 255 ? '00' + bin(t.length & 255, 8) + bin(t.length >> 8, 8) : BLb(t.length)) + [...t].map((c) => bin(c.charCodeAt(0) & 255, 8) + bin(c.charCodeAt(0) >> 8, 8)).join('') : BLb(t.length + 1) + [...t].map((c) => bin(c.charCodeAt(0), 8)).join('') + bin(0, 8));
         asig.forEach((a, k) => { s += BLb(k + 1) + (a ? id(a, true) : idVacio) + (utf16 ? '' : texto(txt[a] || '')); });
         if (utf16) {
@@ -962,6 +962,136 @@ console.log('Arreglos de la V0.7.10');
   const ar2 = R.aristas(pos, tri), pares = new Set();
   for (let i = 0; i < ar2.length; i += 6) pares.add([ar2[i] / 3, ar2[i + 3] / 3].sort().join('-'));
   ok(ar2.length === 36 && pares.size === 6, `aristas: ${ar2.length / 6} aristas únicas en un tetraedro sin base`);
+}
+
+console.log('Guardar en DWG (V0.9.0 a V0.9.5)');
+{
+  const { numerarCogo, escalarEstilo, ESTILO_COGO, prepararDwg, escribirDwg, nombreCapaDwg } = await imp('escritores/dwg.js');
+  const { prepararCad } = await imp('escritores/cad.js');
+  const { UNIDADES } = await imp('nucleo/unidades.js'), { leerDxf, graficosProxy } = await imp('lectores/dxf.js');
+  const { leerDwg } = await imp('lectores/dwg.js');
+  const V = path.join(AQUI, '..', 'fuente', 'vendor'), wasm = fs.readFileSync(path.join(V, 'escritor-dwg', 'escritor-dwg.wasm'));
+  const { default: crear } = await import(pathToFileURL(path.join(V, 'libredwg-web', 'libredwg-web.js')).href);
+  const rec = { wasm: fs.readFileSync(path.join(V, 'libredwg-web', 'libredwg-web.wasm')), crear };
+  const F = (l) => Float64Array.from(l.flat()), X = 440000, Y = 4470000;
+  const capa = (nombre, puntos = [], mas = {}) => ({ nombre, color: '#ff8800', visible: true, puntos: { xyz: F(puntos.map((p) => p.slice(0, 3))), attr: puntos.map((p) => p[3] || null) }, lineas: [], poligonos: [], textos: [], tin: null, ...mas });
+  const guardar = async (capas, op) => { const p = prepararDwg(capas, { decimales: 3, insunits: 6, ...op }); return { ...p, a: await leerDwg(await escribirDwg(wasm, p.datos), 'x.dwg', rec) }; };
+  const de = (a, n) => a.capas.find((c) => c.nombre === n);
+  const puntos = [[X, Y, 600, { punto: '1', codigo: 'BORDILLO' }], [X + 10, Y, 600.5, { punto: '2', codigo: 'EJE Ñ' }], [X + 10, Y + 10, 601.123456, { punto: '2', codigo: 'BORDILLO' }],
+    [X, Y + 10, NaN, { punto: 'P12A', codigo: 'ΑΓ Ж' }], [X + 5, Y + 5, 0, { punto: '', codigo: '' }], [X + 6, Y + 7, 12, { punto: '70000', codigo: 'P' }], [NaN, NaN, 1, { punto: '3', codigo: 'x' }]];
+  const capas = [capa('Topo/1', puntos, {
+    lineas: [{ xyz: F([[X, Y, 600], [X + 10, Y, 600.5], [X + 10, Y + 10, 601]]) }, { xyz: F([[X, Y, 0], [X + 10, Y, 0]]) }, { xyz: F([[X, Y, 5], [X + 10, Y, NaN], [X + 3, Y + 3, 5]]), cerrada: true }],
+    poligonos: [{ anillos: [F([[X, Y, 0], [X + 4, Y, 0], [X + 4, Y + 4, 0], [X, Y, 0]])] }],
+    textos: [{ x: X, y: Y, z: 600, texto: 'Añil €\nsegunda', altura: 1, rot: 30 }], tin: { xyz: F([[X, Y, 600], [X + 10, Y, 601], [X + 10, Y + 10, 602]]), tri: [0, 1, 2] },
+  }), capa('topo/1', [[X + 20, Y, 1, { punto: '20', codigo: 'Q' }]])];
+
+  const n = await guardar(capas, { numeros: true, cotas: true }), t = de(n.a, 'Topo_1');
+  ok(n.a.formato === 'DWG 2018' && t.color === '#ff8800' && t.puntos.xyz.length === 18 && t.puntos.xyz[8] === 601.123456 && de(n.a, 'topo_1_2')?.puntos.xyz[0] === X + 20, `DWG 2018 con capas de nombre válido y sin repetir, su color y las coordenadas exactas (${n.a.capas.map((c) => c.nombre).join(', ')})`);
+  ok(t.lineas.length === 4 && [...t.lineas[0].xyz].join() === [...capas[0].lineas[0].xyz].join() && t.lineas[2].cerrada && t.lineas[2].xyz[5] === 5 && t.lineas[3].cerrada && t.tin.tri.length === 3, 'Líneas 2D y 3D, abiertas y cerradas, polígono y triángulo');
+  ok(t.textos.map((x) => x.texto).join('|') === 'Añil €|segunda' && Math.abs(t.textos[0].rot - 30) < 1e-9 && de(n.a, 'NUMEROS').textos[3].texto === 'P12A' && de(n.a, 'COTAS').textos[1].texto === '600.500', 'Textos con acentos y €, giro, número y cota');
+  const b = await guardar(capas, { bloques: true, numeros: true, capaCodigo: true }), at = de(b.a, 'BORDILLO').puntos.attr[0];
+  ok(at.NUMERO === '1' && at.COTA === '600.000' && at.CODIGO === 'BORDILLO' && b.a.capas.some((c) => c.nombre === 'EJE Ñ'), `Puntos como bloque con sus atributos, cada uno en la capa de su código: ${JSON.stringify(at)}`);
+
+  const c = await guardar(capas, { cogo: true, numeros: true, bloques: true }), pc = de(c.a, 'Puntos COGO').puntos;
+  ok(pc.attr.map((q) => `${q.punto}:${q.codigo}${q.nombre ? '/' + q.nombre : ''}`).join() === '1:BORDILLO,2:EJE Ñ,70001:BORDILLO,70002:ΑΓ Ж/P12A,70003:,70000:P,20:Q',
+    `Puntos COGO con su número (los repetidos, vacíos o con letras, el siguiente libre) y su código: ${pc.attr.map((q) => q.punto).join()}`);
+  ok(pc.xyz[8] === 601.123456 && Number.isNaN(pc.xyz[11]) && !('cota' in pc.attr[3]) && pc.xyz[14] === 0 && !c.a.avisos.some((q) => /sin descripción/.test(q)), 'COGO: coordenadas exactas; sin cota no es cota 0; ninguna descripción perdida');
+  ok(c.cuenta.puntos === 7 && /^3 puntos COGO con número nuevo \(del 70001 al 70003\): 1 repetido, 1 sin número válido, 1 con letras/.test(c.avisos[0]) && c.avisos.some((q) => /^1 punto sin coordenadas/.test(q)) && c.avisos.some((q) => /^1 punto COGO sin cota/.test(q)), `Avisos: ${c.avisos.join(' ')}`);
+  ok(pc.attr[0]['capa CAD'] === 'Topo_1', 'Cada punto COGO en su capa');
+  // el nombre es único aunque cambien las mayúsculas; un número que no cabe en 32 bits se cambia
+  const num = numerarCogo(['a1', 'A1', '99999999999', '2147483646', '007', '1'].map((punto) => ({ punto })));
+  ok(num.lista.map((q) => q.numero + q.nombre).join() === '2a1,3,4,2147483646,7,1' && num.avisos.some((q) => /^1 nombre de punto repetido/.test(q)), `Números en el límite y nombres repetidos: ${num.lista.map((q) => q.numero + q.nombre).join()}`);
+  ok(nombreCapaDwg(' a<b>|c=`d ') === 'a_b__c__d' && nombreCapaDwg('') === 'SIN_NOMBRE' && nombreCapaDwg('x'.repeat(300)).length === 255, 'Nombres de capa sin los signos que AutoCAD no admite');
+  // el nombre leído de un DWG se conserva al volver a guardarlo
+  const otra = de((await guardar(c.a.capas, { cogo: true })).a, 'Puntos COGO').puntos.attr[3];
+  ok(otra.punto === '70002' && otra.nombre === 'P12A', `Al guardar otra vez, el punto conserva su número y su nombre: ${otra.punto}, ${otra.nombre}`);
+  ok(!n.a.capas.some((q) => q.puntos.xyz.includes(0) && q.puntos.xyz[0] === 0) && n.avisos.some((q) => /^1 punto sin coordenadas/.test(q)) && n.avisos.some((q) => /^1 punto sin cota: se escribe 0/.test(q)), 'Puntos normales: el que no tiene coordenadas no se escribe y se avisa del que no tiene cota');
+  const roja = prepararCad([{ ...capa('Cotas'), color: '#ff0000' }], { cotas: true }, { nombreCapa: nombreCapaDwg, max: 255 });
+  ok(roja.colores.size === 1 && roja.colores.get('Cotas') === '#ff0000', 'Una capa «Cotas» del dibujo conserva su color');
+  // unidades: la altura de los textos y si el dibujo va en metros
+  const utm = { fam: 'etrs', zona: 30 }, arch = (crs, insunits) => ({ nombre: 'a', crs, meta: { insunits }, capas: [capas[0]] }), pre = (a, d) => prepararCapas([a], () => true, d, null);
+  const g = pre(arch(utm, 6), { fam: 'geo' }), local = { fam: 'local' };
+  ok(Math.abs(g.capas[0].textos[0].altura - 1 / 111320) < 1e-12 && g.porMetro === 1 / 111320 && g.porMetroZ === 1 && g.insunits === 0, 'En geográficas, la altura de los textos pasa a grados');
+  const gl = pre(arch({ fam: 'geo' }), local);
+  ok(pre(arch(utm, 6), utm).insunits === 6 && pre(arch(null), local).insunits === 6 && pre(arch(null, 4), local).insunits === 4 && gl.insunits === 0 && gl.porMetro === 1 / 111320 && pre(arch(utm), local).porMetro === 1, 'El dibujo conserva sus unidades (metros, milímetros o grados) aunque se exporte sin sistema');
+  const mezcla = prepararCapas([arch({ fam: 'geo' }), arch(utm)], () => true, local, null);
+  ok(mezcla.insunits === 0 && mezcla.porMetro === 1 && mezcla.avisos.some((q) => /en grados y otros en metros/.test(q)), 'Se avisa si se juntan archivos en grados y en metros');
+  const { unidadesDudosas } = await imp('escritores/comun.js');
+  const dosUnidades = prepararCapas([arch(null, 4), arch(null, 6)], () => true, local, null);
+  ok(pre(arch(null, 4), local).porMetro === 1000 && pre(arch(null, 4), local).porMetroZ === 1000 && dosUnidades.insunits === 0 && dosUnidades.porMetro === 1 && dosUnidades.avisos.some((q) => /unidades distintas \(milímetros, metros\)/.test(q)), 'Un metro son 1000 unidades en un dibujo en milímetros; si se juntan unidades distintas, se avisa');
+  // todas las unidades de AutoCAD llegan del DXF al DWG con su número, también las que no tienen nombre aquí
+  const conUnidades = (u) => leerDxf(new TextEncoder().encode(['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', u, '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'POINT', '8', 'P', '10', '100', '20', '200', '30', '5', '0', 'ENDSEC', '0', 'EOF'].join('\r\n')), 'x.dxf', {});
+  const lu = [0, 2, 3, 4, 9, 10, 14, 21].map((u) => { const a = conUnidades(u), p = pre(a, local); return [a.meta.insunits, p.insunits, p.porMetro.toFixed(4), a.meta.unidades, a.avisos.length].join('/'); });
+  ok(lu.join() === '0/6/1.0000/sin unidades/0,2/2/3.2808/pies/1,3/3/0.0006/millas/1,4/4/1000.0000/milímetros/1,9/6/1.0000/unidades n.º 9 de AutoCAD/1,10/10/1.0936/yardas/1,14/14/10.0000/decímetros/1,21/21/3.2808/pies topográficos de EE. UU./1', `Unidades del dibujo: ${lu.join(', ')}`);
+  ok(pre(conUnidades(9), local).avisos.some((q) => /no reconoce: se toma por metros/.test(q)), 'Unas unidades que no se conocen se toman por metros, y se avisa');
+  const dud = (a, s) => unidadesDudosas([].concat(a), () => true, s).join(), mmMal = prepararCapas([arch(null, 4)], () => true, local, null, { enMetros: true });
+  ok(dud([arch(null, 4), arch(null, 6), arch(utm, 2), arch(null, 0), arch(null, 9)], null) === '4' && dud(arch(null, 4), utm) === '' && mmMal.insunits === 6 && mmMal.porMetro === 1, 'Se pregunta por las unidades solo si no hay sistema y no son metros; si se dice que son metros, el dibujo sale en metros');
+  const saltos = await guardar([capa('m', [[1, 2, 3, { punto: '1', nombre: 'Arqueta\n1' }], [4, 5, 6, { punto: '2', nombre: 'Arqueta 1' }], [7, 8, 9, { punto: 'B\r\n1' }]])], { cogo: true });
+  ok(de(saltos.a, 'Puntos COGO').puntos.attr.map((q) => q.nombre || '').join() === 'Arqueta 1,,B 1' && saltos.avisos.some((q) => /^1 nombre de punto repetido/.test(q)), 'COGO: dos nombres que solo cambian en un salto de línea son el mismo, y no falla');
+  const enGeo = new TextDecoder('windows-1252').decode(escribirDxf(capas, { bloques: true, decimales: 9, altura: 0.5 / 111320 }).bytes).split(/\r\n/).map((q) => q.trim());
+  const ia = enGeo.indexOf('ATTDEF'), v40 = enGeo[enGeo.indexOf('40', ia) + 1], v10 = enGeo[enGeo.indexOf('10', ia) + 1];
+  ok(+v40 === 0.000004492 && +v10 > 0, `DXF en geográficas: los atributos del bloque PUNTO tienen altura (${v40}) y sitio (${v10})`);
+  const mm = await guardar([capa('m', [[1000, 2000, 3, { punto: '1' }]])], { insunits: 4 });
+  ok(mm.a.meta.insunits === 4 && n.a.meta.insunits === 6, 'Las unidades quedan en el DWG');
+  // muchos puntos y un dibujo estropeado
+  const muchos = await guardar([capa('m', Array.from({ length: 5000 }, (_, i) => [X + i % 100, Y + Math.floor(i / 100), 600 + i / 1000, { punto: String(5000 - i), codigo: 'C' + i % 7 }]))], { cogo: true });
+  const mp = de(muchos.a, 'Puntos COGO').puntos;
+  ok(mp.attr.length === 5000 && mp.attr.every((q, i) => q.punto === String(5000 - i) && q.codigo === 'C' + i % 7) && !muchos.avisos.length, '5.000 puntos COGO, cada uno con su número y su código');
+  // los ajustes generales de Civil 3D: sin ellos, REVISION da 136 errores en AeccDbRootSettingsNode
+  const M = await crear({ wasmBinary: rec.wasm, print() {}, printErr() {} });
+  const bin = (b) => [...b].map((x) => x.toString(2).padStart(8, '0')).join(''), bd = (v) => v === 1 ? '01' : '00' + bin(new Uint8Array(Float64Array.of(v).buffer));
+  // los bits de los objetos de una clase del DWG
+  const objetos = async (clase, op) => {
+    M.FS.writeFile('a.dwg', new Uint8Array(await escribirDwg(wasm, prepararDwg(capas, { decimales: 3, insunits: 6, ...op }).datos)));
+    const dwg = M.dwg_read_file('a.dwg').data, clases = Array.from({ length: M.dwg_get_num_classes(dwg) }, (_, i) => M.dwg_get_class(dwg, i)?.dxfname), r = [];
+    for (let i = 0; i < M.dwg_get_num_objects(dwg); i++) {
+      const o = M.dwg_get_object(dwg, i);
+      if (o && clases[M.dwg_object_get_type(o) - 500] === clase) r.push(bin(M.dwg_object_get_unknown_bits(o).data));
+    }
+    return r;
+  };
+  const ajustes = async (op) => (await objetos('AECC_ROOT_SETTINGS_NODE', op)).map((b) => b.includes('101' + '01' + '10001100' + '00')).join();
+  ok(await ajustes({ cogo: true }) === 'true' && await ajustes({ insunits: 0, cogo: true }) === 'true' && await ajustes({ insunits: 2, cogo: true }) === 'false' && await ajustes({}) === '', 'COGO: el DWG lleva los 140 ajustes de Civil 3D si va en metros o sin unidades; en pies no, y sin COGO no hay datos de Civil');
+  // el estilo: aspa (tipo 3, sin giro) de tamaño fijo (3) y textos en papel, a escala 1:1000
+  const aspa = (v) => '01' + '00000011' + '10' + bd(v) + '00000011' + '00000001', cuantos = (l, q) => l.filter((b) => b.includes(q)).length;
+  const e1 = { cogo: true, estiloCogo: { altura: 0.7, aspa: 1, desfase: 0.2, hueco: 0.03 } };
+  ok(cuantos(await objetos('AECC_POINT_STYLE', { cogo: true }), aspa(0.3)) === 1 && cuantos(await objetos('AECC_POINT_STYLE', e1), aspa(1)) === 1 && cuantos(await objetos('AECC_POINT_STYLE', { cogo: true, insunits: 2, estiloCogo: escalarEstilo(ESTILO_COGO, UNIDADES[2].porMetro) }), aspa(0.3 * UNIDADES[2].porMetro)) === 1 && cuantos(await objetos('AECC_POINT_STYLE', { cogo: true, insunits: 4, estiloCogo: escalarEstilo(ESTILO_COGO, 1000) }), aspa(300)) === 1, 'COGO: aspa de tamaño fijo, 0,3 m si no se dice otra cosa, también en milímetros y en pies');
+  const tx = async (op) => { const l = await objetos('AECC_LABEL_TEXT_STYLE', op); return (...v) => v.map((x) => cuantos(l, bd(x / 1000))).join(); };
+  ok((await tx({ cogo: true }))(0.3, 0.05, 0.01) === '3,1,3' && (await tx(e1))(0.7, 0.2, 0.03) === '3,1,3' && !(await tx({ cogo: true, insunits: 2, estiloCogo: escalarEstilo(ESTILO_COGO, UNIDADES[2].porMetro) }))(...[0.3, 0.05, 0.01].map((v) => v * UNIDADES[2].porMetro)).match(/[1-9]/)
+    && prepararDwg(capas, { insunits: 2, cogo: true }).avisos.some((q) => /en pies o pulgadas/.test(q)) && !c.avisos.some((q) => /en pies o pulgadas/.test(q)), 'COGO: altura, separación y hueco de los tres textos de la etiqueta; en pies se quedan los de Civil 3D y se avisa');
+  // el dibujo guardado en cada punto, para los programas que no saben hacer la etiqueta (OpenCAD). Sitios medidos en un DWG de Civil 3D
+  const dibujos = async (cs, op) => {
+    M.FS.writeFile('a.dwg', new Uint8Array(await escribirDwg(wasm, prepararDwg(cs, { decimales: 3, insunits: 6, cogo: true, ...op }).datos)));
+    M.dwg_write_dxf('a.dwg', 'a.dxf');
+    return Buffer.from(M.FS.readFile('a.dxf')).toString('latin1').split(/\r?\nACAD_PROXY_ENTITY\r?\n/).slice(1).map((q) => {
+      const hex = [...q.split(/\r?\n *0\r?\n/)[0].matchAll(/\n *310\r?\n([0-9A-F]+)/g)].map((m) => m[1]).join('');
+      return graficosProxy(Buffer.from(hex, 'hex'));
+    });
+  };
+  const red = (v) => Math.round(v * 1e4) / 1e4, resumen = (g) => [...g.lineas.map((l) => [...l.xyz].map((v, i) => red(v - [X, Y, 0][i % 3])).join()), ...g.textos.map((t) => [t.texto, red(t.p[0] - X), red(t.p[1] - Y), red(t.p[2]), t.altura].join())].join(' ');
+  const uno = [capa('m', [[X, Y, 600, { punto: '1', codigo: 'EJE Ñ' }]])], d1 = await dibujos(uno), d2 = await dibujos(uno, { estiloCogo: { altura: 25 / 3, aspa: 2.5, desfase: 25 / 12, hueco: 25 / 12, cota: false } });
+  ok(d1.length === 1 && resumen(d1[0]) === '-0.2121,-0.2121,600,0.2121,0.2121,600 -0.2121,0.2121,600,0.2121,-0.2121,600 1,0.2721,0.17,600,0.3 600.000,0.2721,-0.15,600,0.3 EJE Ñ,0.2721,-0.47,600,0.3', `COGO: cada punto lleva el dibujo de su aspa y su etiqueta, como Civil 3D: ${resumen(d1[0])}`);
+  ok(resumen(d2[0]).endsWith(`1,5.9344,8.3333,600,${25 / 3} EJE Ñ,5.9344,-16.6667,600,${25 / 3}`), 'COGO: el dibujo sigue el estilo elegido; lo que no se ve no se dibuja, pero guarda su sitio');
+  const raros = await dibujos([capa('m', [[X, Y, NaN, { punto: '1', codigo: 'a\0b\tc' }], [X, Y, 5, { punto: '2', codigo: '' }]])]);
+  ok(resumen(raros[0]).endsWith(',0 1,0.2721,0.17,0,0.3 ab c,0.2721,-0.47,0,0.3') && raros[1].textos.length === 2 && (await dibujos(uno, { insunits: 2 }))[0].lineas.length === 0, 'COGO: sin cota no se escribe; se quitan los signos de control; en pies no lleva dibujo');
+  // al volver a abrirlo, el dibujo sale como líneas y textos sueltos: al exportar no deben repetirse
+  const ida = await guardar([capa('m', [[X, Y, 600, { punto: '1', codigo: 'A' }], [X + 5, Y, 601, { punto: '2', codigo: 'B' }]], { lineas: [{ xyz: F([[X, Y, 600], [X + 5, Y, 601]]) }] })], { cogo: true });
+  const cuantas = (cs) => [cs.reduce((s, q) => s + q.puntos.xyz.length / 3, 0), cs.reduce((s, q) => s + q.lineas.length, 0), cs.reduce((s, q) => s + q.textos.length, 0)].join();
+  const sin = (f) => prepararCapas([ida.a], f, local, null, { sinDibujos: true }).capas, vuelta = await guardar(sin(() => true), { cogo: true });
+  ok(cuantas(ida.a.capas) === '2,5,6' && cuantas(sin(() => true)) === '2,1,0' && cuantas(vuelta.a.capas) === '2,5,6' && cuantas(sin((q) => q.nombre === 'm')) === '0,5,6', `COGO: abrir y volver a exportar no duplica el dibujo de los puntos (${cuantas(vuelta.a.capas)}); sin sus puntos, el dibujo se conserva`);
+  const pp = (n) => prepararDwg([capa('m', Array.from({ length: n }, (_, i) => [X + i, Y, 1, null]))], { cogo: true, insunits: 6 });
+  ok(pp(100001).avisos.some((q) => /^Más de 100.000 puntos COGO/.test(q)) && !pp(100).avisos.some((q) => /^Más de/.test(q)), 'COGO: con más de 100.000 puntos no se guarda el dibujo, y se avisa');
+  // el estilo propio: se llama como se diga, lo usan todos los puntos y «Standard» (sin nombre en el archivo) no cambia
+  const utf16 = (t) => '01' + bin([t.length]) + bin(new Uint8Array(Uint16Array.from(t, (q) => q.charCodeAt(0)).buffer));
+  const conNombre = async (op, t) => [...await Promise.all(['AECC_POINT_STYLE', 'AECC_LABEL_COLLECTOR_STYLE'].map((q) => objetos(q, op)))].map((l) => cuantos(l, utf16(t))).join();
+  const e2 = { cogo: true, estiloCogo: { nombre: 'Obra Ñ 2' } };
+  ok(await conNombre({ cogo: true }, 'Topografia') === '2,2' && await conNombre(e2, 'Obra Ñ 2') === '2,2' && await conNombre(e2, 'Topografia') === '0,0'
+    && cuantos(await objetos('AECC_POINT_STYLE', { cogo: true }), '01' + '00000011' + '10' + bd(0.0025) + '00000000' + '00000001') === 2,
+  'COGO: el estilo de punto y el de etiqueta llevan el nombre elegido (en el estilo y en su colección) y «Standard» sigue igual');
+  const aviso = (nombre) => prepararDwg(capas, { cogo: true, estiloCogo: { nombre } }).avisos.find((q) => /^El estilo de los puntos/.test(q)) || '';
+  ok(!aviso('Obra Ñ 2') && /«Topografia»/.test(aviso(' STANDARD ')) && /«a_b»/.test(aviso('a/b')) && /«Topografia»/.test(aviso('')), 'COGO: un nombre de estilo que no vale se cambia y se avisa');
+  const roto = await escribirDwg(wasm, n.datos.slice(0, -5)).then(() => '', (e) => e.message);
+  ok(roto === 'Escritor de DWG: Dibujo incompleto', `Un dibujo cortado da error, no un DWG a medias: ${roto}`);
 }
 
 console.log(fallos ? `\n${fallos} comprobación(es) fallida(s).` : '\nTodo correcto.');

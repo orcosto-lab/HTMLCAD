@@ -12,7 +12,7 @@ Los archivos se leen en tu dispositivo y no se suben a ningún sitio. Solo los m
 
 - **Abre** DWG (2000 a 2018), DXF, LandXML, puntos en TXT o CSV, Shapefile, GML de Catastro, MDT en ASC y GeoTIFF, ortofotos GeoTIFF, GeoJSON, KML/KMZ y GPX.
 - **Lee datos de Civil 3D** guardados en el DWG: puntos COGO con su número y descripción, grupos de puntos y superficies TIN.
-- **Exporta** a DXF, LandXML, Shapefile, KMZ, GeoJSON, puntos en texto, SVG y PNG.
+- **Exporta** a DWG 2018, con los puntos normales o como puntos COGO de Civil 3D, y a DXF, LandXML, Shapefile, KMZ, GeoJSON, puntos en texto, SVG y PNG.
 - **Mide** distancias, polilíneas, áreas y ángulos, en cuadrícula y sobre el elipsoide.
 - **Edita puntos** en una hoja de cálculo enlazada con el dibujo.
 - **Saca curvas de nivel** de cualquier superficie.
@@ -29,7 +29,7 @@ Los sistemas de coordenadas incluyen los nacionales más usados y el UTM. No hay
 ## Limitaciones
 
 - El CAD se trata como datos geométricos: no se reproducen los tipos de línea ni los estilos de texto.
-- Los DWG se abren, pero no se pueden guardar en ese formato.
+- Al guardar en DWG se crea un dibujo nuevo con lo que se ve; no se modifica el original.
 - Los mapas del IGN y el Catastro cubren solo España.
 
 La lista completa está en «Acerca de», dentro del programa.
@@ -60,6 +60,7 @@ Hay una prueba de navegador por tema: `extremo-dwg`, `extremo-edicion`, `extremo
 | --- | --- |
 | `fuente/src` | El programa, por módulos: `nucleo`, `lectores`, `escritores`, `visor`, `ui`, `campo` y `app` |
 | `fuente/vendor/libredwg-web` | Compilación propia de LibreDWG en WebAssembly, con sus cambios |
+| `fuente/vendor/escritor-dwg` | Lo que escribe el DWG, en Rust, y su compilación en WebAssembly |
 | `fuente/web` | Lo que se añade a la versión web |
 | `pruebas` | Pruebas, muestras y la descripción de los [puntos COGO](pruebas/civil3d/FORMATO_COGO.md) y las [superficies](pruebas/civil3d/FORMATO_SUPERFICIES.md) de Civil 3D dentro del DWG |
 | `docs` | La versión publicada, generada al compilar |
@@ -68,6 +69,6 @@ Hay una prueba de navegador por tema: `extremo-dwg`, `extremo-edicion`, `extremo
 
 [AGPL-3.0 o posterior](LICENSE), sin ninguna garantía. Puedes usarlo, cambiarlo y repartirlo. Si repartes una versión modificada o la ofreces por internet, tienes que dar también su código con esta misma licencia.
 
-Usa [LibreDWG](https://www.gnu.org/software/libredwg/) a través de [libredwg-web](https://github.com/mlightcad/libredwg-web) (GPL-3.0), [three.js](https://threejs.org) (MIT) y [geotiff.js](https://geotiffjs.github.io) (MIT). Los parámetros de las proyecciones proceden de la base de datos EPSG.
+Usa [LibreDWG](https://www.gnu.org/software/libredwg/) a través de [libredwg-web](https://github.com/mlightcad/libredwg-web) (GPL-3.0), [acadrust](https://github.com/hakanaktt/acadrust) (MPL-2.0) para guardar en DWG, [three.js](https://threejs.org) (MIT) y [geotiff.js](https://geotiffjs.github.io) (MIT). Los parámetros de las proyecciones proceden de la base de datos EPSG.
 
 AutoCAD, Civil 3D y DWG son marcas de Autodesk, que no tiene relación con este proyecto.

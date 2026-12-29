@@ -1,5 +1,5 @@
 // Puntos en texto delimitado (PENZD, PNEZD, ENZ…), listo para Civil 3D u otros programas.
-import { codificar, fmt } from '../nucleo/texto.js';
+import { codificar, enUnaLinea, fmt } from '../nucleo/texto.js';
 import { codigoDe, numeroDe } from './comun.js';
 
 /**
@@ -11,7 +11,7 @@ export function escribirPuntos(capas, op) {
   const dec = op.geo ? Math.max(op.decimales ?? 3, 9) : (op.decimales ?? 3);
   const num = (v) => { const s = fmt(v, dec); return op.dec === ',' ? s.replace('.', ',') : s; };
   if (op.sep === op.dec) throw new Error('El separador de columnas y el decimal no pueden ser el mismo.');
-  const limpiar = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').split(op.sep).join(op.sep === ' ' ? '_' : ' ');
+  const limpiar = (s) => enUnaLinea(s).split(op.sep).join(op.sep === ' ' ? '_' : ' ');
   const filas = [];
   if (op.cabecera) filas.push([...op.orden].map((l) => ({ P: 'Punto', E: op.geo ? 'Longitud' : 'Este', N: op.geo ? 'Latitud' : 'Norte', Z: 'Cota', D: 'Codigo' }[l])).join(op.sep));
   let n = 0, sinZ = 0;

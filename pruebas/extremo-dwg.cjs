@@ -21,6 +21,7 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     executablePath: NAVEGADOR, headless: false, viewport: { width: 1400, height: 900 },
     args: ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
+  await ctx.addInitScript(() => { window.showSaveFilePicker = undefined; }); // guardar como descarga
   const page = ctx.pages()[0] || await ctx.newPage();
   const errores = [];
   page.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
@@ -36,7 +37,7 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
   try {
     await page.goto(pathToFileURL(HTML).href);
     await page.waitForFunction(() => window.__htmlcad?.tListo);
-    ok(await H(() => window.__htmlcad.listarModulos().map((m) => m.id).join()) === 'libredwg-wasm,libredwg-js,geotiff-js', 'El HTML lleva los lectores de DWG y de GeoTIFF como módulos inertes');
+    ok(await H(() => window.__htmlcad.listarModulos().map((m) => m.id).join()) === 'libredwg-wasm,libredwg-js,geotiff-js,escritor-dwg', 'El HTML lleva los lectores de DWG y de GeoTIFF como módulos inertes');
 
     const ms = await abrirYEsperar(path.join(MUESTRAS, 'civil3d_prueba.dwg'), 1, 60000);
     const a = await H(() => { const e = window.__htmlcad.E.archivos[0]; return e && { f: e.a.formato, capas: e.a.capas.map((c) => c.nombre), msg: document.querySelector('#msg').textContent }; });
@@ -69,6 +70,23 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     await page.fill('#opRelleno', '22'); await page.dispatchEvent('#opRelleno', 'input');
     await page.keyboard.press('Escape');
 
+    // guardar en DWG: los COGO vuelven a salir como COGO; se abre lo descargado
+    await page.click('#bExportar');
+    await page.selectOption('#exFmt', 'dwg');
+    const op1 = await H(() => [document.querySelector('#exCogoL').hidden, document.querySelector('#exNum').closest('label').hidden, document.querySelector('#exCogoE').hidden]);
+    await page.check('#exCogo');
+    const op2 = await H(() => [document.querySelector('#exCogoE').hidden, document.querySelector('#exNum').closest('label').hidden, document.querySelector('#exBlq').closest('label').hidden, ...['#exCgNom', '#exCgAlt', '#exCgAspa', '#exCgDes', '#exCgHue'].map((q) => document.querySelector(q).value), document.querySelector('#exCgCota').checked]);
+    await foto('27-exportar-dwg');
+    ok(op1.join() === 'false,false,true' && op2.join() === 'false,true,true,Topografia,0.3,0.3,0.05,0.01,true', `Exportar a DWG: con puntos COGO sale su estilo en vez de los textos y el bloque (${op2.join()})`);
+    const [desc] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('dialog[open] #exOk')]);
+    const guardado = path.join(dir, 'guardado.dwg');
+    await desc.saveAs(guardado);
+    const antes = await H(() => window.__htmlcad.E.archivos[0].a.capas.find((c) => c.nombre === 'Puntos COGO').puntos.attr.map((p) => p.punto + p.codigo).join());
+    await abrirYEsperar(guardado, 2, 60000);
+    const vuelta = await H(() => { const a = window.__htmlcad.E.archivos[1].a; return { f: a.formato, p: a.capas.find((c) => c.nombre === 'Puntos COGO')?.puntos.attr.map((p) => p.punto + p.codigo).join(), capas: a.capas.map((c) => c.nombre) }; });
+    ok(desc.suggestedFilename() === 'civil3d_prueba.dwg' && vuelta.f === 'DWG 2018' && vuelta.p === antes && vuelta.capas.includes('C-EJE'), `DWG guardado y vuelto a abrir: ${vuelta.f}, los mismos 25 puntos COGO y las capas ${vuelta.capas.join(', ')}`);
+    await foto('28-dwg-guardado');
+
     // plegar y desplegar la lista de capas de un archivo (no cambia lo que se ve)
     const lista = () => H(() => { const d = document.querySelector('.archivo'); return { oculta: d.querySelector('ul').hidden, flecha: d.querySelector('[data-acc=plegar]').textContent, vis: window.__htmlcad.E.archivos[0].a.capas.every((c) => c.visible) }; });
     await page.click('.archivo [data-acc=plegar]'); const l1 = await lista();
@@ -76,6 +94,35 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     await page.click('.archivo [data-acc=plegar]'); const l2 = await lista();
     ok(l1.oculta && l1.flecha === '▸' && l1.vis && !l2.oculta && l2.flecha === '▾' && l2.vis, 'El botón ▾/▸ pliega y despliega las capas del archivo sin ocultarlas en el dibujo');
 
+    // un dibujo sin sistema que dice estar en milímetros: hay que confirmar las unidades
+    const enMm = path.join(dir, 'mm.dxf');
+    fs.writeFileSync(enMm, ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...[0, 0.8].flatMap((x) => ['0', 'POINT', '8', 'P', '10', String(500 + x), '20', '700', '30', '5']), '0', 'ENDSEC', '0', 'EOF'].join('\r\n'));
+    await H(() => { for (const e of window.__htmlcad.E.archivos) for (const c of e.a.capas) c.visible = false; });
+    const nAntes = await H(() => window.__htmlcad.E.archivos.length);
+    await abrirYEsperar(enMm, nAntes + 1, 60000);
+    await H(() => { window.__htmlcad.E.sel = null; window.__htmlcad.E.vista = null; });
+    const sacar = async (u) => {
+      await page.click('#bExportar'); await page.selectOption('#exFmt', 'dxf'); await page.check('#exUnir');
+      await page.selectOption('dialog[open] #exCrs select', 'local').catch(() => {});
+      await page.click('dialog[open] #exOk');
+      const err = await page.textContent('#exErr');
+      await page.selectOption('#exUnid', u);
+      if (u === 'metros') await foto('29-exportar-unidades');
+      const [q] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('dialog[open] #exOk')]);
+      const sal = path.join(dir, u + '.dxf'); await q.saveAs(sal);
+      return [err, (fs.readFileSync(sal, 'latin1').match(/\r\nPOINT\r\n/g) || []).length];
+    };
+    const [m1, m2] = [await sacar('metros'), await sacar('archivo')];
+    ok(/^Elige en qué unidades/.test(m1[0]) && m1[1] === 2 && m2[1] === 1, `Dibujo que dice estar en milímetros: pide las unidades («${m1[0]}»); a 0,8 quedan ${m1[1]} puntos en metros y ${m2[1]} en milímetros`);
+    // cada formato sale por la ventana, sin errores (el aviso de «sin sistema» no cuenta: se le pone uno a la vista)
+    await H(() => { window.__htmlcad.E.vista = { fam: 'etrs', zona: 30 }; });
+    const salidas = [];
+    for (const f of ['csv', 'dxf', 'dwg', 'kmz', 'kml', 'geojson', 'landxml', 'shp']) {
+      await page.click('#bExportar'); await page.selectOption('#exFmt', f);
+      const [q] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.click('dialog[open] #exOk')]);
+      salidas.push(q ? q.suggestedFilename() : `${f}: ${await page.textContent('#aviso')}`);
+    }
+    ok(salidas.every((q) => /^htmlcad\.\w+$/.test(q)), `Se exporta en todos los formatos: ${salidas.join(', ')}`);
     for (const d of (process.env.HTMLCAD_DWG || '').split(';').filter(Boolean)) {
       for (const f of fs.readdirSync(d).filter((x) => /\.dwg$/i.test(x))) {
         const n = await H(() => window.__htmlcad.E.archivos.length);

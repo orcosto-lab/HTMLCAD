@@ -83,6 +83,22 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     const comp = await H(() => ({ c: window.__comp, u: window.__htmlcad.ultimaExportacion }));
     ok(comp.c.length === 1 && comp.c[0].tam === comp.u?.bytes && comp.c[0].nombre === comp.u.nombre, `Exportar guarda con el menú de compartir (${comp.c[0]?.nombre}, ${comp.c[0]?.tam} bytes)`);
 
+    // el escritor de DWG va en un archivo aparte: el HTML no lo lleva dentro
+    ok(await H(() => !document.querySelector('#mod-escritor-dwg').textContent), 'El módulo que guarda en DWG no va dentro de la página web');
+    const guardarDwg = async () => {
+      const n = await H(() => window.__comp.length);
+      await page.tap('#bExportar'); await page.waitForSelector('dialog');
+      await page.selectOption('#exFmt', 'dwg'); await page.check('#exCogo');
+      await foto('iphone-exportar-dwg');
+      const cabe = await H(() => { const d = document.querySelector('dialog'); return d.scrollWidth <= d.clientWidth; });
+      await page.locator('dialog button.principal').tap();
+      await page.waitForSelector('#coOk', { timeout: 30000 }); await page.tap('#coOk');
+      await page.waitForFunction((n) => window.__comp.length > n, n);
+      return { cabe, ...await H(() => window.__comp.at(-1)) };
+    };
+    const gd = await guardarDwg();
+    ok(gd.cabe && /\.dwg$/.test(gd.nombre) && gd.tam > 20000, `Guarda en DWG (${gd.nombre}, ${gd.tam} bytes)`);
+
     await page.setInputFiles('#entrada', path.join(MUESTRAS, 'puntos_PENZD.csv'));
     await page.waitForSelector('dialog .previa th select');
     const roles = await H(() => [...document.querySelectorAll('dialog .previa th select')].map((e) => Math.round(e.getBoundingClientRect().width)));
@@ -106,6 +122,7 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     await page.setInputFiles('#entrada', path.join(MUESTRAS, 'civil3d_prueba.dwg'));
     await page.waitForFunction(() => window.__htmlcad.E.archivos.some((x) => /dwg$/i.test(x.a.nombre)), null, { timeout: 60000 });
     ok(true, 'También sin red abre un DWG');
+    ok((await guardarDwg()).tam > 20000, 'Y lo guarda en DWG');
 
     console.log('Actualización');
     const puerto = +new URL(URL_WEB).port;

@@ -6,6 +6,7 @@
 import { aciAHex, verdaderoAHex } from '../nucleo/aci.js';
 import { Capas, nuevoArchivo } from '../nucleo/modelo.js';
 import { decodificador, decodificar } from '../nucleo/texto.js';
+import { nombreUnidades, numeroUnidades } from '../nucleo/unidades.js';
 
 const LIMITE_VERTICES = 30e6;
 const PASO_ARCO = Math.PI / 36; // 5° por segmento al dividir arcos
@@ -484,7 +485,7 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
           }
           if (pc) {
             // datos propios del punto (número, coordenadas y descripción del AECC_POINT_NODE): no dependen del estilo
-            const at = { punto: String(pc.numero), codigo: pc.descripcion, cota: pc.z, ...(pc.grupo ? { grupo: pc.grupo } : {}), origen: tp.origen, 'capa CAD': capa, handle: attr.handle };
+            const at = { punto: String(pc.numero), codigo: pc.descripcion, ...(pc.nombre ? { nombre: pc.nombre } : {}), ...(isFinite(pc.z) ? { cota: pc.z } : {}), ...(pc.grupo ? { grupo: pc.grupo } : {}), origen: tp.origen, 'capa CAD': capa, handle: attr.handle };
             capas.de(tp.capa).punto(pc.x, pc.y, pc.z, at); r.nodo++;
           } else if (p) {
             // con la cruz a cota 0 la Z sale de la etiqueta: es la cota real y no se mueve con un bloque
@@ -533,10 +534,10 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
     if (r.mal) avisos.add(`${r.mal} punto${r.mal > 1 ? 's' : ''} de «${capa}» no se ha${r.mal > 1 ? 'n' : ''} podido reconstruir (su dibujo no tiene una cruz reconocible): solo se muestra${r.mal > 1 ? 'n' : ''} su dibujo.`);
   }
   for (const [t, n] of omitidas) avisos.add(`${n} entidad${n > 1 ? 'es' : ''} ${t} no se muestra${n > 1 ? 'n' : ''}${t === 'HATCH' ? ' (sombreados)' : ''}.`);
-  const unidades = { 1: 'pulgadas', 2: 'pies', 4: 'milímetros', 5: 'centímetros', 6: 'metros', 7: 'kilómetros' }[+cab.$INSUNITS];
-  if (unidades && unidades !== 'metros') avisos.add(`Unidades del dibujo: ${unidades} (no se convierten).`);
+  const insunits = numeroUnidades(cab.$INSUNITS), unidades = nombreUnidades(insunits);
+  if (insunits && insunits !== 6) avisos.add(`Unidades del dibujo: ${unidades} (no se convierten).`);
   return nuevoArchivo(nombreArchivo, 'DXF ' + (info.ver || '') + (info.cod === 'binario' ? ' binario' : ''), null, lista, [...avisos],
-    { version: info.ver, codificacion: info.cod, unidades: unidades || 'sin unidades' });
+    { version: info.ver, codificacion: info.cod, unidades, insunits });
 }
 
 /** Área en planta de una malla. */

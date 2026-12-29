@@ -64,3 +64,16 @@ Herramienta: LibreDWG 0.13.3 nativo, `dwgread -O JSON` (campo unknown_bits de ob
 - Puntos COGO sin elevación (Z vacía): no hay ningún DWG de prueba; no se sabe cómo la guarda el nodo.
 - COGO dentro de bloques: el nodo da coordenadas del dibujo, sin la transformación del bloque; la comparación con la cruz lo detectaría y reconstruiría el punto.
 - Descripción bruta distinta de la completa (solo se guarda una cadena en los dibujos probados).
+
+## Listas entre los puntos y las descripciones (V0.9.0, 28/12/2026)
+
+- Lo que va entre los registros y la tabla de descripciones, según la documentación de acadrust (`docs/civil-write.md`, `cogo.rs`) y comprobado con los dibujos de prueba. Los «28 bits» de cada registro son la marca (BS, 18 bits) y el BL 1 con que empieza el siguiente; tras el último punto hay cinco listas, casi siempre vacías (BL 0, 2 bits):
+  1. BL n, n × BL número: puntos con estilo propio.
+  2. BL n, n × BL número: puntos con etiqueta propia.
+  3. BL n, n × { BL número, BL identificador }: formatos de descripción (clave que encajó con el punto).
+  4. BL n, n × { BL número, BL identificador }: nombres de punto.
+  5. BL n, n × { BL identificador, BL número }: otra vez los nombres.
+- En 2007 y posteriores los textos siguen ese orden: una cadena vacía, formatos, nombres, nombres otra vez y descripciones. Detrás pueden ir los de las propiedades de usuario.
+- Hasta la V0.8.2 se suponía que las cinco estaban vacías: con algún nombre, estilo o formato se perdían las descripciones o se daba un aviso falso.
+- Un punto sin cota se guarda con -1e20. Comprobado solo con puntos escritos por acadrust, no con uno hecho en Civil 3D.
+- Un punto bloqueado o con otra opción propia cambia la marca, y HTMLCAD no lo reconoce todavía.

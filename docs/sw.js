@@ -1,6 +1,6 @@
 // Copia de HTMLCAD en el dispositivo, para abrirlo sin cobertura. construir.mjs pone la huella y la lista de archivos.
 // No guarda nada más: los mapas de fondo y el Catastro van siempre a la red, y los dibujos no pasan por aquí.
-const PREFIJO = 'htmlcad-web-', COPIA = PREFIJO + '0.8.2-b8bc86949338', ARCHIVOS = ["index.html","manifest.webmanifest","icono-180.png","icono-192.png","icono-512.png"];
+const PREFIJO = 'htmlcad-web-', COPIA = PREFIJO + '0.9.5-6d4e8dfe3acb', ARCHIVOS = ["index.html","escritor-dwg-5c59a169.bin","manifest.webmanifest","icono-180.png","icono-192.png","icono-512.png"];
 
 // cache: 'reload' para no guardar una mezcla con lo que el navegador tuviera de la versión anterior
 self.addEventListener('install', (e) => e.waitUntil(caches.open(COPIA).then((c) => c.addAll(ARCHIVOS.map((f) => new Request(f, { cache: 'reload' }))))));

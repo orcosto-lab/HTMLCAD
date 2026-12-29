@@ -1,16 +1,50 @@
 // Preparación común para exportar: capas elegidas, pasadas al sistema de destino.
-import { esConocido, etiqueta, transformador } from '../nucleo/crs.js';
+import { esConocido, etiqueta, iguales, metrosAUnidades, transformador } from '../nucleo/crs.js';
 import { codigoDe, numeroDe, transformarCapa } from '../nucleo/modelo.js';
+import { nombreUnidades, UNIDADES } from '../nucleo/unidades.js';
+
+/**
+ * Unidades que dicen tener los archivos sin sistema de coordenadas, si no son metros. No son de fiar: muchos dibujos en
+ * metros salen de una plantilla en milímetros. Hay que preguntar (ver enMetros en prepararCapas).
+ */
+export function unidadesDudosas(archivos, filtro, supuesto) {
+  if (esConocido(supuesto)) return [];
+  const u = archivos.filter((a) => !esConocido(a.crs) && a.capas.some((c) => filtro(c, a))).map((a) => a.meta?.insunits);
+  return [...new Set(u)].filter((n) => n !== 6 && UNIDADES[n]);
+}
+
+/**
+ * Quita el dibujo (aspa y textos) que los puntos COGO y los de MDT traen guardado como objeto proxy, si su punto también
+ * está en estas capas, que son de un mismo archivo. Un dibujo sin su punto se queda: es lo único que hay de él. Las capas
+ * que solo tenían dibujos desaparecen.
+ */
+export function quitarDibujos(capas) {
+  const dibujos = new Set(), puntos = new Set();
+  for (const c of capas) for (const l of [c.lineas, c.textos]) for (const { attr } of l) if (attr?.clase && attr.handle) dibujos.add(attr.handle);
+  if (!dibujos.size) return capas;
+  for (const c of capas) for (const a of c.puntos.attr || []) if (a?.origen && dibujos.has(a.handle)) puntos.add(a.handle);
+  const queda = (x) => !(x.attr?.clase && puntos.has(x.attr.handle));
+  return capas.flatMap((c) => {
+    const n = { ...c, lineas: c.lineas.filter(queda), textos: c.textos.filter(queda) };
+    const vacia = !n.puntos.xyz.length && !n.lineas.length && !n.textos.length && !n.poligonos.length && !n.tin && !n.malla;
+    return vacia && (c.lineas.length || c.textos.length) ? [] : [n];
+  });
+}
 
 /**
  * archivos: [archivo]; filtro(capa, archivo) → bool; destino: sistema; supuesto: sistema que se asume para
- * los archivos sin sistema (el de la vista). Devuelve { capas: [capa transformada], avisos }.
+ * los archivos sin sistema (el de la vista); op: { enMetros: no hacer caso de las
+ * unidades que digan tener; sinDibujos: ver quitarDibujos }. Devuelve { capas: [capa transformada], avisos, insunits, porMetro, porMetroZ }:
+ * insunits son las unidades en que quedan, con los números de AutoCAD (6 metros; 0 si van en grados o hay varias), y
+ * porMetro, cuántas caben en un metro, en planta y en cota: toda medida en metros que vaya al dibujo se multiplica por él.
  */
-export function prepararCapas(archivos, filtro, destino, supuesto) {
+export function prepararCapas(archivos, filtro, destino, supuesto, { enMetros = false, sinDibujos = false } = {}) {
   const capas = [], avisos = [];
+  const unidades = new Set(); // 0: grados
   for (const a of archivos) {
-    const elegidas = a.capas.filter((c) => filtro(c, a));
+    let elegidas = a.capas.filter((c) => filtro(c, a));
     if (!elegidas.length) continue;
+    if (sinDibujos) elegidas = quitarDibujos(elegidas);
     const origen = esConocido(a.crs) ? a.crs : supuesto;
     let f = null;
     if (!esConocido(destino) || !esConocido(origen)) {
@@ -20,10 +54,22 @@ export function prepararCapas(archivos, filtro, destino, supuesto) {
       f = transformador(origen, destino);
       if (!f) throw new Error(`No se puede pasar «${a.nombre}» de ${etiqueta(origen)} a ${etiqueta(destino)}.`);
     }
-    const identidad = !f || etiqueta(origen) === etiqueta(destino);
-    for (const c of elegidas) capas.push(identidad ? c : transformarCapa(c, f));
+    const sale = f ? destino : origen, geo = sale?.fam === 'geo';
+    // sin sistema ni unidades en el archivo, se toman por metros
+    let u = esConocido(sale) || enMetros ? 6 : a.meta?.insunits || 6;
+    if (!UNIDADES[u]) { avisos.push(`«${a.nombre}» está en ${nombreUnidades(u)}, que HTMLCAD no reconoce: se toma por metros.`); u = 6; }
+    unidades.add(geo ? 0 : u);
+    if (!f || iguales(origen, destino)) { capas.push(...elegidas); continue; }
+    // la altura de los textos va en las unidades de las coordenadas
+    const escala = metrosAUnidades(destino, 1) / metrosAUnidades(origen, 1);
+    for (const c of elegidas) capas.push(transformarCapa(c, f, escala));
   }
-  return { capas, avisos };
+  if (unidades.size > 1) {
+    avisos.push(unidades.has(0) ? 'Hay archivos en grados y otros en metros: elige un sistema de destino para juntarlos.'
+      : `Hay archivos con unidades distintas (${[...unidades].map(nombreUnidades).join(', ')}): se juntan sin convertirlas.`);
+  }
+  const unica = unidades.size === 1 ? [...unidades][0] : null, porMetroZ = UNIDADES[unica]?.porMetro ?? 1; // en grados la cota va en metros
+  return { capas, avisos, insunits: unica ?? 0, porMetro: unica === 0 ? metrosAUnidades({ fam: 'geo' }, 1) : porMetroZ, porMetroZ };
 }
 
 export { codigoDe, numeroDe };

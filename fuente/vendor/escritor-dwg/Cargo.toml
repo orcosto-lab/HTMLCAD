@@ -1,0 +1,24 @@
+[package]
+name = "escritor-dwg"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Escritura de DWG 2018 para HTMLCAD, con acadrust"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+acadrust = { git = "https://github.com/hakanaktt/acadrust.git", rev = "5f6815864f8ad59932ea0b7471e2f8e17a231fed", default-features = false, features = ["civil"] }
+
+# el reloj de acadrust, sin wasm-bindgen: solo pide la hora a quien carga el WASM (env.ahora)
+[patch.crates-io]
+web-time = { path = "web-time" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

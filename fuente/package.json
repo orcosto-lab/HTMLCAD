@@ -1,7 +1,7 @@
 {
   "name": "htmlcad",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.9.5",
   "description": "Visor de archivos de topografía y CAD en un único HTML",
   "license": "AGPL-3.0-or-later",
   "type": "module",

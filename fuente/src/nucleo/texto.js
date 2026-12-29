@@ -124,6 +124,9 @@ export function fmt(v, d = 3) {
   return s === '-0' ? '0' : s;
 }
 
+/** Un texto sin saltos de línea. */
+export const enUnaLinea = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ');
+
 /** Texto listo para XML: sin los caracteres de control que XML 1.0 no admite y con & < > " ' escapados. */
 // eslint-disable-next-line no-control-regex -- quitar los caracteres de control, que XML no admite
 export const escaparXml = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));

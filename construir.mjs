@@ -74,6 +74,10 @@ if (mbPrueba > 0) modulos.push(bloque('prueba', randomBytes(Math.round(mbPrueba 
 const LDWG = path.join(FUENTE, 'vendor', 'libredwg-web');
 modulos.push(bloque('libredwg-wasm', fs.readFileSync(path.join(LDWG, 'libredwg-web.wasm'))));
 modulos.push(bloque('libredwg-js', fs.readFileSync(path.join(LDWG, 'libredwg-web.js'))));
+// escritor de DWG: acadrust (MPL-2.0) en WebAssembly (fuente/vendor/escritor-dwg/LEEME.md). En la versión web va en un
+// archivo aparte: no pesa al abrir la página, y la copia para usar sin cobertura lo descarga por detrás; el HTML único lo lleva dentro
+const ESCRITOR = fs.readFileSync(path.join(FUENTE, 'vendor', 'escritor-dwg', 'escritor-dwg.wasm'));
+const bloqueAparte = (id, bytes, archivo) => `<script type="application/x-htmlcad-modulo" id="mod-${id}" data-tam="${bytes.length}" data-archivo="${archivo}"></script>`;
 // lector de GeoTIFF: geotiff.js (MIT) empaquetado como módulo ES; se descomprime solo al abrir un TIFF
 const gt = await esbuild.build({
   stdin: { contents: "export { fromArrayBuffer } from 'geotiff';", resolveDir: BUILD, loader: 'js' },
@@ -82,16 +86,16 @@ const gt = await esbuild.build({
 modulos.push(bloque('geotiff-js', Buffer.from(gt.outputFiles[0].text)));
 
 const plantilla = fs.readFileSync(path.join(BUILD, 'plantilla.html'), 'utf8');
-const trozosDe = (web) => ({ '<!--__WEB__-->': web, '/*__CSS__*/': css, '/*__JS__*/': js, '<!--__MODULOS__-->': modulos.join('\n') });
-function ensamblar(web) {
+const trozosDe = (web, modulos) => ({ '<!--__WEB__-->': web, '/*__CSS__*/': css, '/*__JS__*/': js, '<!--__MODULOS__-->': modulos.join('\n') });
+function ensamblar(web, modulos) {
   let r = plantilla.replaceAll('__VERSION__', pkg.version);
-  for (const [marca, valor] of Object.entries(trozosDe(web))) {
+  for (const [marca, valor] of Object.entries(trozosDe(web, modulos))) {
     if (!r.includes(marca)) throw new Error('La plantilla no tiene la marca ' + marca);
     r = r.replace(marca, () => valor);
   }
   return r;
 }
-const html = ensamblar('');
+const html = ensamblar('', [...modulos, bloque('escritor-dwg', ESCRITOR)]);
 fs.mkdirSync(SALIDA, { recursive: true });
 const nombre = mbPrueba > 0 ? `HTMLCAD-prueba-${mbPrueba}MB.html` : 'HTMLCAD.html';
 fs.writeFileSync(path.join(SALIDA, nombre), html);
@@ -104,7 +108,13 @@ if (!mbPrueba) {
   const WEB = path.join(SALIDA, 'web'), ORIGEN = path.join(FUENTE, 'web');
   fs.rmSync(WEB, { recursive: true, force: true });
   fs.mkdirSync(WEB, { recursive: true });
-  const archivos = { 'index.html': Buffer.from(ensamblar(fs.readFileSync(path.join(ORIGEN, 'cabecera.html'), 'utf8').trim())) };
+  // con su huella en el nombre, una página ya abierta no se junta con el de otra versión
+  const aparte = `escritor-dwg-${createHash('sha256').update(ESCRITOR).digest('hex').slice(0, 8)}.bin`; // en gzip; sin la extensión .gz, para que ningún servidor lo descomprima por su cuenta
+  const cabecera = fs.readFileSync(path.join(ORIGEN, 'cabecera.html'), 'utf8').trim();
+  const archivos = {
+    'index.html': Buffer.from(ensamblar(cabecera, [...modulos, bloqueAparte('escritor-dwg', ESCRITOR, aparte)])),
+    [aparte]: zlib.gzipSync(ESCRITOR, { level: 9 }),
+  };
   for (const f of ['manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png']) archivos[f] = fs.readFileSync(path.join(ORIGEN, f));
   const huella = createHash('sha256');
   for (const [f, b] of Object.entries(archivos)) { huella.update(f).update(b); fs.writeFileSync(path.join(WEB, f), b); }
