@@ -87,14 +87,31 @@ export class Visor {
     this.redimensionar();
 
     // ratón: clic (identificar), movimiento (coordenadas)
-    let abajo = null;
+    let abajo = null, arrastre = null; // arrastre: elemento que se mueve con el ratón, en vez de la vista
     const el = this.render3.domElement;
-    el.addEventListener('pointerdown', (e) => { abajo = [e.clientX, e.clientY]; });
+    const soltar = (x, y) => { if (!arrastre) return false; const a = arrastre; arrastre = null; this.ctl.enabled = true; if (a.movido) this.ev.soltar?.(x, y); return a.movido; };
+    // antes que los controles de la vista (captura): si se arrastra un elemento, la vista no se mueve
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0 || arrastre) return;
+      const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (!this.ev.arrastrable?.(x, y)) return;
+      arrastre = { x, y, movido: false }; this.ctl.enabled = false; el.setPointerCapture(e.pointerId);
+    }, true);
+    // si se interrumpe, se queda como estaba
+    for (const t of ['pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { if (soltar(null, null)) abajo = null; });
+    el.addEventListener('pointerdown', (e) => { abajo = e.isPrimary ? [e.clientX, e.clientY] : null; }); // con dos dedos no hay toque
     el.addEventListener('pointerup', (e) => {
-      if (abajo && Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) < 4 && e.button === 0) { const r = el.getBoundingClientRect(); this.ev.clic?.(e.clientX - r.left, e.clientY - r.top); }
+      const q = el.getBoundingClientRect();
+      if (soltar(e.clientX - q.left, e.clientY - q.top)) { abajo = null; return; }
+      if (abajo && Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) < (e.pointerType === 'touch' ? 10 : 4) && e.button === 0) { const r = el.getBoundingClientRect(); this.ev.clic?.(e.clientX - r.left, e.clientY - r.top); }
       abajo = null;
     });
-    el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); this.ev.movimiento?.(e.clientX - r.left, e.clientY - r.top); });
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (arrastre && !(e.buttons & 1)) { soltar(x, y); abajo = null; } // soltado con otro botón aún pulsado: no llega pointerup
+      if (arrastre && !arrastre.movido && Math.hypot(x - arrastre.x, y - arrastre.y) >= 4) { arrastre.movido = true; this.ev.arrastrar?.(arrastre.x, arrastre.y); }
+      this.ev.movimiento?.(x, y);
+    });
     el.addEventListener('dblclick', (e) => { const r = el.getBoundingClientRect(); if (this.ev.doble?.(e.clientX - r.left, e.clientY - r.top) !== true) this.ajustar(); });
   }
 
@@ -382,6 +399,7 @@ export class Visor {
     return [b[0] + (px / this.ancho) * (b[2] - b[0]), b[3] - (py / this.alto) * (b[3] - b[1])];
   }
 
+  /** Función (x, y, z) → [px, py, profundidad], o null detrás de la cámara (en planta la profundidad es siempre 1). */
   matrizPantalla() {
     this.cam.updateMatrixWorld(); this.raiz.updateMatrixWorld();
     const m = new THREE.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).multiply(this.raiz.matrixWorld);
@@ -390,17 +408,20 @@ export class Visor {
       const cw = e[3] * x + e[7] * y + e[11] * z + e[15];
       if (cw <= 0) return null;
       const cx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / cw, cy = (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw;
-      return [(cx + 1) / 2 * w, (1 - cy) / 2 * h];
+      return [(cx + 1) / 2 * w, (1 - cy) / 2 * h, cw];
     };
   }
 
-  /** Elemento más cercano al píxel: { clave, tipo, indice, rel: [x,y,z] } o null. */
-  identificar(px, py, tol = 8) {
+  /**
+   * Elemento más cercano al píxel: { clave, tipo, indice, rel: [x,y,z] } o null.
+   * filtro: { tipos: ['linea', …], claves: Set de capas }, para buscar solo entre esos (sin superficies ni rellenos).
+   */
+  identificar(px, py, tol = 8, filtro = null) {
     const P = this.matrizPantalla();
     let mejor = null, dmin = tol;
-    const proponer = (clave, tipo, indice, d, rel) => { if (d <= dmin) { dmin = d; mejor = { clave, tipo, indice, rel }; } };
+    const proponer = (clave, tipo, indice, d, rel) => { if (d <= dmin && (!filtro?.tipos || filtro.tipos.includes(tipo))) { dmin = d; mejor = { clave, tipo, indice, rel }; } };
     for (const [clave, { grupo, datos }] of this.capas) {
-      if (!grupo.visible) continue;
+      if (!grupo.visible || (filtro?.claves && !filtro.claves.has(clave))) continue;
       const pts = datos.puntos;
       if (pts) for (let i = 0; i < pts.length; i += 3) {
         const s = P(pts[i], pts[i + 1], pts[i + 2]); if (!s) continue;
@@ -418,11 +439,13 @@ export class Visor {
           const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
           const t = l2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2)) : 0;
           const d = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py);
-          if (d < dmin) proponer(clave, tipo, dueño[k / 6], d + 1, [segs[k] + t * (segs[k + 3] - segs[k]), segs[k + 1] + t * (segs[k + 4] - segs[k + 1]), segs[k + 2] + t * (segs[k + 5] - segs[k + 2])]);
+          if (!(d < dmin)) continue;
+          const f = t * a[2] / ((1 - t) * b[2] + t * a[2]); // en perspectiva, la mitad en pantalla no es la mitad del tramo
+          proponer(clave, tipo, dueño[k / 6], d + 1, [segs[k] + f * (segs[k + 3] - segs[k]), segs[k + 1] + f * (segs[k + 4] - segs[k + 1]), segs[k + 2] + f * (segs[k + 5] - segs[k + 2])]);
         }
       }
     }
-    if (mejor) return mejor;
+    if (mejor || filtro) return mejor;
     // superficies (rayo) y rellenos de polígonos (en planta)
     const hit = this.rayoTin(px, py);
     if (hit) return hit;
@@ -494,12 +517,9 @@ export class Visor {
     return mejor;
   }
   rayoTin(px, py, maxTri = Infinity) {
-    const mallas = [];
-    let n = 0;
-    for (const [clave, { grupo, datos }] of this.capas) if (grupo.visible && datos.tin) { mallas.push([clave, datos.tin, datos]); n += datos.tin.geometry.index.count / 3; }
-    if (!mallas.length) return null;
-    if (!this.es3d) return this.tinEnPlanta(mallas, px, py);
-    if (n > maxTri) return null;
+    if (!this.es3d) return this.superficieEn(...this.pantallaAPlanta(px, py));
+    const mallas = this.mallas();
+    if (!mallas.length || mallas.reduce((n, [, m]) => n + m.geometry.index.count / 3, 0) > maxTri) return null;
     const r = this.rayo ??= new THREE.Raycaster();
     r.setFromCamera(new THREE.Vector2(px / this.ancho * 2 - 1, -(py / this.alto) * 2 + 1), this.cam);
     let mejor = null;
@@ -513,11 +533,13 @@ export class Visor {
     return mejor;
   }
 
-  /** Como rayoTin, en planta: el triángulo más alto que contiene el punto, buscado en una rejilla de triángulos. */
-  tinEnPlanta(mallas, px, py) {
-    const [x, y] = this.pantallaAPlanta(px, py);
+  /** Superficies visibles: [clave, malla, datos]. */
+  mallas() { return [...this.capas].filter(([, { grupo, datos }]) => grupo.visible && datos.tin).map(([clave, { datos }]) => [clave, datos.tin, datos]); }
+
+  /** Como rayoTin, en vertical por un punto (relativo al origen): el triángulo más alto que lo contiene, con una rejilla. */
+  superficieEn(x, y) {
     let mejor = null;
-    for (const [clave, m, datos] of mallas) {
+    for (const [clave, m, datos] of this.mallas()) {
       const g = m.geometry, p = g.attributes.position.array, tri = g.index.array;
       if (datos.rej.tri === undefined) datos.rej.tri = rejillaTriangulos(p, tri);
       if (!datos.rej.tri) continue;
@@ -541,6 +563,13 @@ export class Visor {
   quitarResalte() {
     for (const o of [...this.resalte.children]) { this.resalte.remove(o); o.geometry.dispose(); o.material.dispose(); }
     this.pintar();
+  }
+  /** Resalta una línea dada en coordenadas absolutas de la vista y, si se da, un punto (relativo al origen). */
+  resaltarLinea(xyz, cerrada, punto = null) {
+    const o = this.origen, n = xyz.length / 3, segs = [];
+    const rel = (i) => { segs.push(xyz[i * 3] - o[0], xyz[i * 3 + 1] - o[1], zRel(xyz[i * 3 + 2], o[2])); };
+    for (let i = 0; i < (cerrada ? n : n - 1); i++) { rel(i); rel((i + 1) % n); }
+    this.resaltar(punto, segs);
   }
   resaltar(puntosRel, segsRel) {
     this.quitarResalte();

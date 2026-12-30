@@ -6,6 +6,7 @@ import { fmt } from '../nucleo/texto.js';
 import { $, avisar } from '../ui/comun.js';
 import { E } from './estado.js';
 import { cotaBajo, fondo, visor } from './vista.js';
+import { revisarTrazo } from './dibujo.js';
 import { pintarBarra } from './barra.js';
 
 export let gps = null;
@@ -41,7 +42,7 @@ function gpsCambio() {
       const [x, y] = CRS.deGeo(E.vista)(p.lon, p.lat);
       visor.origen = [Math.round(x), Math.round(y), 0];
       visor.ajustarRect(-150, -150, 150, 150);
-      fondo.reiniciar(); pintarBarra();
+      revisarTrazo(); fondo.reiniciar(); pintarBarra();
     } else if (!CRS.esConocido(E.vista) && !seguimiento.avisoSis) {
       seguimiento.avisoSis = true;
       avisar('El dibujo no tiene sistema de coordenadas: elígelo con «Sistema» para ver tu posición sobre él.', 'error', 9000);

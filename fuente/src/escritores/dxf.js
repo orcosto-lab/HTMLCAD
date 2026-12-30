@@ -1,8 +1,8 @@
 // DXF R12 (AC1009) en Windows-1252: la versión que abre cualquier programa de CAD.
 // Estructura de cabecera y tablas de NoteCAD (validada en AutoCAD). Nombres de capa saneados:
 // en R12, un espacio o un paréntesis en un nombre de capa hace que AutoCAD rechace el archivo entero
-// (Wiki: dxf-autocad). Puntos → POINT; líneas → POLYLINE (3D si tienen cota, 2D si no o si es 0); polígonos →
-// POLYLINE cerradas; textos → TEXT; superficies → 3DFACE. Con op.bloques, cada punto es un bloque PUNTO (aspa y
+// (Wiki: dxf-autocad). Puntos → POINT; líneas → POLYLINE (3D si tienen cota, 2D si no o si es 0); arcos y círculos → ARC y
+// CIRCLE; polígonos → POLYLINE cerradas; textos → TEXT; superficies → 3DFACE. Con op.bloques, cada punto es un bloque PUNTO (aspa y
 // atributos NUMERO, COTA y CODIGO), como los puntos COGO de Civil 3D pasados a bloques de AutoCAD.
 import { hexAAci } from '../nucleo/aci.js';
 import { codificar, enUnaLinea, fmt } from '../nucleo/texto.js';
@@ -73,6 +73,12 @@ export function escribirDxf(capas, op = {}) {
         w(10, n(a[i])); w(20, n(a[i + 1])); w(30, n(isFinite(a[i + 2]) ? a[i + 2] : sinZ));
       }
       w(0, 'SEQEND'); w(8, capa);
+    },
+    // con 6 decimales como poco: el redondeo del centro y del radio separaría sus extremos de las líneas en que acaban
+    arco(capa, a, z, esCirculo) {
+      const f = (v) => fmt(v, Math.max(6, dec)), g = (v) => fmt(((v * 180 / Math.PI) % 360 + 360) % 360, 9);
+      w(0, esCirculo ? 'CIRCLE' : 'ARC'); w(8, capa); w(10, f(a.cx)); w(20, f(a.cy)); w(30, n(z)); w(40, f(a.r));
+      if (!esCirculo) { w(50, g(a.a0)); w(51, g(a.a1)); }
     },
     texto(capa, x, y, z, alt, giro, s) { w(0, 'TEXT'); w(8, capa); w(10, n(x)); w(20, n(y)); w(30, n(z)); w(40, n(alt)); w(1, txt(s)); if (giro) w(50, fmt(giro, 4)); },
     cara(capa, p) {

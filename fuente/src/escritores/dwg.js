@@ -1,6 +1,6 @@
 // DWG 2018 (AC1032). Aquí se prepara el dibujo en binario (formato en fuente/vendor/escritor-dwg/src/lib.rs) y
 // lo escribe el WASM de escritor-dwg, hecho con acadrust. Puntos → POINT, bloque PUNTO con atributos (op.bloques) o
-// puntos COGO de Civil 3D (op.cogo); líneas → POLYLINE 3D si tienen cota y LWPOLYLINE si no; polígonos → las mismas,
+// puntos COGO de Civil 3D (op.cogo); líneas → POLYLINE 3D si tienen cota y LWPOLYLINE si no; arcos y círculos → ARC y CIRCLE; polígonos → las mismas,
 // cerradas; textos → TEXT; superficies → 3DFACE.
 import { hexAAci } from '../nucleo/aci.js';
 import { recuento } from '../nucleo/modelo.js';
@@ -107,7 +107,7 @@ export function prepararDwg(capas, op = {}) {
   op = { ...op, bloques };
   const P = prepararCad(capas, op, { nombreCapa: nombreCapaDwg, max: 255 }), b = new Binario();
   const z0 = (z) => (isFinite(z) ? z : 0);
-  b.u32(4); b.u8(op.insunits || 0); b.f64(h, P.extension[0], P.extension[1], P.extension[3], P.extension[4]);
+  b.u32(5); b.u8(op.insunits || 0); b.f64(h, P.extension[0], P.extension[1], P.extension[3], P.extension[4]);
 
   const nCapa = new Map([['0', 0], ...[...P.colores.keys()].map((nm, i) => [nm, i + 1])]);
   b.u32(P.colores.size);
@@ -144,6 +144,7 @@ export function prepararDwg(capas, op = {}) {
       elemento(2, capa); b.u8((cerrada ? 1 : 0) | (tresD ? 2 : 0)); b.u32(a.length / 3);
       for (let i = 0; i < a.length; i += 3) b.f64(z0(a[i]), z0(a[i + 1]), isFinite(a[i + 2]) ? a[i + 2] : sinZ);
     },
+    arco(capa, a, z, esCirculo) { elemento(esCirculo ? 7 : 8, capa); b.f64(a.cx, a.cy, z0(z), a.r); if (!esCirculo) b.f64(a.a0 % (2 * Math.PI), a.a1 % (2 * Math.PI)); },
     texto(capa, x, y, z, alt, giro, s) { elemento(3, capa); b.f64(z0(x), z0(y), z0(z), alt, giro || 0); b.texto(s); },
     cara(capa, p) { elemento(5, capa); for (const q of p) b.f64(z0(q[0]), z0(q[1]), z0(q[2])); },
   });

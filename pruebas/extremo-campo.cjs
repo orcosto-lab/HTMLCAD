@@ -170,7 +170,8 @@ function leerZip(buf) {
     ok(Math.abs(n2.n.x - n2.esperado[0]) < 0.01 && Math.abs(n2.n.y - n2.esperado[1]) < 0.01 && isFinite(n2.n.lon) && /Tocando el dibujo/.test(pos), `Anotación tocando el dibujo: E ${n2.n.x.toFixed(2)}, N ${n2.n.y.toFixed(2)} (${n2.n.lat.toFixed(6)}°, ${n2.n.lon.toFixed(6)}°)`);
 
     // 7) tocar la anotación: ficha con la foto y «Editar…»
-    await page.click('#bGps'); await page.click('#bGps'); // apagar el GPS (deja de seguir y luego apaga)
+    // apagar el GPS: si está siguiendo, un toque; si no, dos (con uno de más se enciende otra vez y recentra la vista a destiempo)
+    while (await H(() => window.__htmlcad.gps.activo)) await page.click('#bGps');
     const s1 = await H(() => { const W = window.__htmlcad, ent = W.E.archivos.find((x) => x.campo), k = ent.id + ':0', d = W.visor.capas.get(k).datos.puntos; return W.visor.matrizPantalla()(d[0], d[1], d[2]); });
     await page.mouse.click(lz.x + s1[0], lz.y + s1[1]);
     await page.waitForSelector('#ficha:not([hidden]) .nota-fotos img', { timeout: 5000 });

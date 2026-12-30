@@ -1,5 +1,6 @@
 // Lo elegido: la tabla de atributos (de una capa o de un archivo entero), identificar un elemento con un clic y su
 // ficha con coordenadas y atributos.
+import { nombreLinea } from '../nucleo/arcos.js';
 import * as CRS from '../nucleo/crs.js';
 import { fmt } from '../nucleo/texto.js';
 import { $, esc, miles } from '../ui/comun.js';
@@ -55,10 +56,12 @@ function marcarElemento(k, tipo, i, centrar, relClic) {
     pts = [...datos.puntos.subarray(i * 3, i * 3 + 3)]; rel = pts;
     filas = [...coordFila(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]), ...Object.entries(c.puntos.attr?.[i] || {})];
   } else if (tipo === 'linea') {
-    const l = c.lineas[i]; titulo = 'Línea'; segs = segsDe(datos.segs, datos.dueñoSeg);
+    const l = c.lineas[i]; titulo = nombreLinea(l); segs = segsDe(datos.segs, datos.dueñoSeg);
     const L = longitudes(l.xyz, l.cerrada), a = l.xyz, z0 = a[2], z1 = l.cerrada ? a[2] : a[a.length - 1], geo = r.ent.a.crs.fam === 'geo';
     const m = (v) => (geo || !isFinite(v) ? '—' : fmt(v, 3)), zf = (v) => (isFinite(v) ? fmt(v, 3) : '—');
-    filas = [['Vértices', l.xyz.length / 3], ['Longitud 2D', m(L.l2)], ['Longitud 3D', m(L.l3)], ['Z inicio', zf(z0)], ['Z fin', zf(z1)], ['Desnivel', zf(z1 - z0)], ['Cerrada', l.cerrada ? 'sí' : 'no'], ...Object.entries(l.attr || {})];
+    const ar = l.arco, dos = ar && !geo && [['Centro', `${fmtC(ar.cx)}, ${fmtC(ar.cy)}`], ['Radio', fmt(ar.r, 3)], ['Longitud', fmt(ar.r * (ar.a1 - ar.a0), 3)]];
+    if (dos) filas = [...dos, ['Z', zf(z0)], ...Object.entries(l.attr || {}).filter(([campo]) => campo !== 'radio')];
+    else filas = [['Vértices', l.xyz.length / 3], ['Longitud 2D', m(L.l2)], ['Longitud 3D', m(L.l3)], ['Z inicio', zf(z0)], ['Z fin', zf(z1)], ['Desnivel', zf(z1 - z0)], ['Cerrada', l.cerrada ? 'sí' : 'no'], ...Object.entries(l.attr || {})];
     rel = rel || segs.slice(0, 3);
   } else if (tipo === 'poligono') {
     const p = c.poligonos[i]; titulo = 'Polígono'; segs = segsDe(datos.contornos, datos.dueñoCont);

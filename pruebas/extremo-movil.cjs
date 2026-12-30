@@ -179,10 +179,10 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     await page.selectOption('dialog[open] #ipCrs [data-k="zona"]', '30');
     await page.click('dialog[open] #ipOk');
     await page.waitForFunction(() => window.__htmlcad.E.archivos.length >= 2, null, { timeout: 30000 });
-    // la hoja se abre con «✎ Editar» de la tabla, con el archivo de puntos elegido
+    // la hoja se abre con «✎ Editar tabla» de la tabla, con el archivo de puntos elegido
     await H(() => { if (document.querySelector('#tabla').hidden) document.querySelector('#bTabla').click(); [...document.querySelectorAll('.archivo [data-acc="tablaArch"]')].pop().click(); });
     await page.waitForSelector('#tabla .tabla-editar:not([hidden])', { timeout: 5000 });
-    ok(true, 'Con el archivo de puntos en la tabla aparece «✎ Editar»');
+    ok(true, 'Con el archivo de puntos en la tabla aparece «✎ Editar tabla»');
     await page.tap('#tabla .tabla-editar');
     await page.waitForFunction(() => !document.querySelector('#hoja').hidden);
     const h0 = await caja('#hoja');

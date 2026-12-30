@@ -10,6 +10,7 @@ import { Visor } from '../visor/escena.js';
 import { E, deClave } from './estado.js';
 import { identificar } from './seleccion.js';
 import { medida } from './medicion.js';
+import { arrastrableDibujo, clicDibujo, trazo } from './dibujo.js';
 import { teclas } from './teclado.js';
 import { dibujarGps, gps } from './gps.js';
 import { clicNota, notasUi } from './notas.js';
@@ -20,10 +21,13 @@ export let fondo = null;
 export function iniciarVista() {
   visor = new Visor($('#lienzo'), {
     vista: () => fondo && fondo.actualizar(),
-    clic: (x, y) => (notasUi.apuntando ? clicNota(x, y) : medida.activa ? medida.clic(x, y, teclas.mayus) : identificar(x, y)),
-    movimiento: (x, y) => { coordenadas(x, y); if (medida.activa) medida.mover(x, y, teclas.mayus); },
-    doble: () => { if (!medida.activa) return false; medida.doble(); return true; },
-    superponer: (ctx) => { if (fondo) superponer(ctx); medida.dibujar(ctx); },
+    clic: (x, y) => (notasUi.apuntando ? clicNota(x, y) : trazo.activo ? clicDibujo(x, y, teclas.mayus) : medida.activa ? medida.clic(x, y, teclas.mayus) : identificar(x, y)),
+    movimiento: (x, y) => { coordenadas(x, y); if (trazo.activo) trazo.mover(x, y, teclas.mayus); else if (medida.activa) medida.mover(x, y, teclas.mayus); },
+    arrastrable: (x, y) => trazo.activo && !notasUi.apuntando && arrastrableDibujo(x, y),
+    arrastrar: (x, y) => trazo.mod.arrastrar(x, y),
+    soltar: (x, y) => trazo.mod.soltar(x, y, teclas.mayus),
+    doble: () => { if (trazo.activo) { trazo.terminar(); return true; } if (!medida.activa) return false; medida.doble(); return true; },
+    superponer: (ctx) => { if (fondo) superponer(ctx); medida.dibujar(ctx); trazo.dibujar(ctx); },
   });
   fondo = new Fondo(visor, { crs: () => E.vista, origen: () => visor.origen, estado: () => visor.pintar() });
 }
@@ -35,6 +39,12 @@ export function aVista(ent) {
   return CRS.transformador(c, E.vista);
 }
 
+/** La inversa: de la vista al sistema de un archivo, como función de un punto [x, y, z]. */
+export function deVista(ent) {
+  const f = aVista(ent) && CRS.transformador(E.vista, ent.a.crs);
+  return f ? (p) => [...f(p[0], p[1]), p[2]] : (p) => p;
+}
+
 /** Cota de la malla completa de un MDT bajo un punto de la vista (relativo al origen), o NaN. */
 export function cotaMalla(k, rel) {
   const r = deClave(k), m = r?.capa?.malla;
@@ -43,6 +53,9 @@ export function cotaMalla(k, rel) {
   if (aVista(r.ent)) { const inv = CRS.transformador(E.vista, r.ent.a.crs); if (!inv) return NaN; [x, y] = inv(x, y); }
   return cotaEnMalla(m, x, y);
 }
+
+/** Al marcar sobre un MDT, la cota (relativa) de la malla completa, porque la dibujada puede estar aligerada; o null. */
+export function cotaCorregida(h) { const z = cotaMalla(h.clave, h.rel); return isFinite(z) ? z - visor.origen[2] : null; }
 
 /** Cota de los MDT visibles bajo un punto de la vista (absoluto), o NaN. */
 export function cotaBajo(x, y) {

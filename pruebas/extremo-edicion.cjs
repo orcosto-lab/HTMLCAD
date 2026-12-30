@@ -44,11 +44,11 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     await page.click('dialog[open] #ipOk');
     await page.waitForFunction(() => window.__htmlcad.E.archivos.length === 2);
 
-    // 1) abrir la hoja del CSV con «✎ Editar» de la tabla (en el panel ya no hay lápices)
+    // 1) abrir la hoja del CSV con «✎ Editar tabla» de la tabla (en el panel ya no hay lápices)
     ok(await page.locator('#capas [data-acc="editar"], #capas [data-acc="comoPuntos"]').count() === 0, 'El panel de capas ya no tiene lápices de edición');
     await page.click('#bTabla');
     await page.click('.archivo[data-id="1"] [data-acc="tablaArch"]');
-    ok(await page.textContent('#tabla .tabla-editar') === '✎ Editar' && await page.isVisible('#tabla .pestanas + .tabla-editar'), 'La tabla tiene el botón «✎ Editar» junto a las pestañas');
+    ok(await page.textContent('#tabla .tabla-editar') === '✎ Editar tabla' && await page.isVisible('#tabla .pestanas + .tabla-editar'), 'La tabla tiene el botón «✎ Editar tabla» junto a las pestañas');
     await page.click('#tabla .tabla-editar');
     await page.waitForSelector('#hoja:not([hidden]) .hoja-tabla td[data-r="0"][data-c="1"]');
     ok(await H(() => window.__htmlcad.hoja.doc.filas.length) === 300, 'La hoja abre el CSV con sus 300 filas');
@@ -276,7 +276,8 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     const ultima = lin.filas.length - 1;
     await page.click(`#tabla tbody tr[data-i="${ultima}"]`);
     const ficha = await page.textContent('#ficha');
-    ok(ficha.includes(lin.esperadas[ultima][0]) && ficha.includes('Longitud 3D') && await H(() => window.__htmlcad.E.tablaArch === 2), `Pulsar una fila abre la ficha del elemento de su capa (${lin.esperadas[ultima][0]}) sin salir de la tabla del archivo`);
+    ok(ficha.includes(lin.esperadas[ultima][0]) && ficha.includes('Círculo') && ficha.includes('Radio') && // esa fila es un CIRCLE
+       await H(() => window.__htmlcad.E.tablaArch === 2), `Pulsar una fila abre la ficha del elemento de su capa (${lin.esperadas[ultima][0]}) sin salir de la tabla del archivo`);
     await foto('15-tabla-archivo');
     // V0.7.1: un TXT de puntos sin códigos no tiene capas: color y recuento en la línea del archivo
     const txt = path.join(descargas, 'poligonal.txt');

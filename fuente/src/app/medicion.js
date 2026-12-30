@@ -7,25 +7,21 @@ import { fmt } from '../nucleo/texto.js';
 import { $, avisar, esc, guardarPref, leerPref } from '../ui/comun.js';
 import { Medida, MODOS, PUNTOS_ANGULO, UNIDADES } from '../visor/medir.js';
 import { E, clave, estado } from './estado.js';
-import { cotaMalla, visor } from './vista.js';
+import { cotaCorregida, visor } from './vista.js';
 import { añadirArchivo, dibujarArchivo } from './archivos.js';
-import { mostrarPanel, panelVisible, pintarPanel } from './panel.js';
+import { liberarPanel, ocuparPanel, pintarPanel } from './panel.js';
+import { cerrarDibujar, trazo } from './dibujo.js';
 import { cerrarFicha, refrescarTabla, toque } from './seleccion.js';
 
 export let medida = null;
-// la medición ocupa el sitio del panel de capas (se pliega igual); al salir, el panel y el estado vuelven a como estaban
-const antes = { panel: true, estado: '' };
 const CAPA_MEDICION = { dist: 'Linea', lin: 'Polilinea', area: 'Area', ang: 'Angulo' }; // sin tildes: nombres seguros en DXF y Civil 3D
 
 export function abrirMedida() {
-  antes.estado = $('#msg').textContent;
-  cerrarFicha(); medida.activar(); antes.panel = panelVisible();
-  $('#medida').hidden = false; $('#panel').classList.add('midiendo'); $('#panelTitulo').textContent = 'Medir'; mostrarPanel(true);
-  $('#bMedir').classList.add('activo'); $('#lienzo').classList.add('midiendo'); pintarMedida();
+  if (trazo.activo) cerrarDibujar();
+  cerrarFicha(); medida.activar(); ocuparPanel('medida', 'Medir', '#bMedir'); pintarMedida();
 }
 export function cerrarMedida() {
-  medida.desactivar(); $('#medida').hidden = true; $('#panel').classList.remove('midiendo'); $('#panelTitulo').textContent = 'Capas'; mostrarPanel(antes.panel);
-  $('#bMedir').classList.remove('activo'); $('#lienzo').classList.remove('midiendo'); if ($('#msg').textContent.startsWith('Medir (')) estado(antes.estado || 'Listo.');
+  medida.desactivar(); liberarPanel();
 }
 function pintarMedida() {
   if ($('#medida').hidden) return;
@@ -81,8 +77,7 @@ export function iniciarMedicion() {
   let unidad = leerPref('unidadAngulos', 'ambas');
   if (!UNIDADES[unidad]) unidad = 'ambas';
   medida = new Medida(visor, { crs: () => E.vista, cambio: () => pintarMedida(), tol: () => (toque.matches ? 20 : 10), unidad: () => unidad,
-    // sobre un MDT, la cota de la malla completa (el dibujo puede estar aligerado)
-    cota: (h) => { const z = cotaMalla(h.clave, h.rel); return isFinite(z) ? z - visor.origen[2] : null; } });
+    cota: cotaCorregida });
   $('#medModos').innerHTML = Object.entries(MODOS).map(([k, t]) => `<button data-modo="${k}">${t}</button>`).join('');
   $('#medModos').onclick = (e) => { const m = e.target.dataset.modo; if (m) { medida.ponerModo(m); pintarMedida(); } };
   $('#medUnid').innerHTML = Object.entries(UNIDADES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');

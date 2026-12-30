@@ -1,6 +1,6 @@
 # Escritor de DWG de HTMLCAD
 
-`escritor-dwg.wasm` escribe un DWG 2018 (AC1032) nuevo, con puntos normales, en bloque o COGO de Civil 3D. Es un programa
+`escritor-dwg.wasm` escribe un DWG 2018 (AC1032) nuevo, con líneas, arcos, círculos y puntos normales, en bloque o COGO de Civil 3D. Es un programa
 pequeño en Rust (`src/lib.rs`, donde está descrito el formato en que recibe el dibujo) sobre **acadrust** 0.7.0
 (MPL-2.0, https://github.com/hakanaktt/acadrust), fijado en el commit `5f6815864f8ad59932ea0b7471e2f8e17a231fed` y sin cambios.
 Lo llama `fuente/src/escritores/dwg.js`.
@@ -24,7 +24,7 @@ sh compilar.sh
 ```
 
 `Cargo.lock` fija todas las versiones. SHA-256 del WASM usado:
-`5c59a169e0aa234ae5a3e819d3652a57fc16b55775ced270854d491574cede47`
+`2025b6449447d05463bcbc547bf5e8e7a0856c7c214f936ed3074532ac86b610`
 
 ## Licencias
 

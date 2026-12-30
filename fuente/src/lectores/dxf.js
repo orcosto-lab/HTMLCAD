@@ -4,6 +4,7 @@
 //   inserción deja además un punto con el nombre del bloque y sus atributos (ATTRIB), útil en topografía.
 // - Espacio papel, sombreados (HATCH), imágenes y objetos no geométricos se omiten (se avisa).
 import { aciAHex, verdaderoAHex } from '../nucleo/aci.js';
+import { leerArco } from '../nucleo/arcos.js';
 import { Capas, nuevoArchivo } from '../nucleo/modelo.js';
 import { decodificador, decodificar } from '../nucleo/texto.js';
 import { nombreUnidades, numeroUnidades } from '../nucleo/unidades.js';
@@ -113,6 +114,14 @@ function arco(cx, cy, r, a0, a1, z = 0) { // radianes, antihorario
   const n = Math.max(2, Math.ceil(d / PASO_ARCO)), out = [];
   for (let i = 0; i <= n; i++) { const a = a0 + d * i / n; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a), z); }
   return out;
+}
+/** El arco con una transformación M aplicada (ver nucleo/arcos.js), o null si no queda horizontal, visto desde arriba y redondo. */
+function arcoCon(M, c, r, a0, a1) {
+  const k = Math.hypot(M[0], M[4]), t = 1e-9 * k;
+  if (!(k > 0 && r > 0) || Math.abs(M[0] - M[5]) > t || Math.abs(M[1] + M[4]) > t || Math.abs(M[2]) > t || Math.abs(M[6]) > t || Math.abs(M[8]) > t || Math.abs(M[9]) > t) return null;
+  const p = ap(M, ...c), giro = Math.atan2(M[4], M[0]);
+  let d = a1 - a0; while (d <= 0) d += 2 * Math.PI;
+  return leerArco({ cx: p[0], cy: p[1], r: r * k, a0: a0 + giro, a1: a0 + giro + d });
 }
 /** Polilínea con abombamientos (bulge) → lista de vértices [x,y,z,…]. v = [[x,y,z,bulge],…] */
 function conBulge(v, cerrada) {
@@ -266,6 +275,7 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
 
   // ---------- conversión al modelo ----------
   const capas = new Capas((n) => capasTabla.get(n)?.color || null);
+  const puntosBloque = []; // atributos del punto de cada inserción de bloque (la número 1, en la posición 0)
   const capasSup = new Map(); // capa de cada superficie de Civil 3D leída de sus datos → su capa CAD
   let vertices = 0;
   const cuenta = (n) => { vertices += n; if (vertices > LIMITE_VERTICES) throw new Error('El dibujo supera 30 millones de vértices: es demasiado grande para mostrarlo.'); };
@@ -284,11 +294,11 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
   const ext = (e) => { const x = valor(e, 210, null); return x == null ? null : [+x, +valor(e, 220, 0), +valor(e, 230, 1)]; };
   const P = (e, c, z0 = 0) => [+valor(e, c, 0), +valor(e, c + 10, 0), +valor(e, c + 20, z0)];
   const attrE = (e, extra) => ({ tipo: e.t, ...(valor(e, 5, null) != null ? { handle: String(valor(e, 5)) } : {}), ...extra });
-  const linea = (capa, pts, M, cerrada, attr) => {
+  const linea = (capa, pts, M, cerrada, attr, curva) => {
     const o = [];
     for (let i = 0; i < pts.length; i += 3) o.push(...ap(M, pts[i], pts[i + 1], pts[i + 2]));
     cuenta(o.length / 3);
-    capas.de(capa).linea(o, cerrada, attr);
+    capas.de(capa).linea(o, cerrada, attr, curva);
   };
   const escalaDe = (M) => Math.hypot(M[1], M[5], M[9]) || 1;
   const anguloDe = (M, rot) => { const d = apv(M, Math.cos(rot), Math.sin(rot), 0); return Math.atan2(d[1], d[0]) * 180 / Math.PI; };
@@ -303,7 +313,7 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
         const a0 = circ ? 0 : +valor(e, 50, 0) * Math.PI / 180, a1 = circ ? 2 * Math.PI : +valor(e, 51, 0) * Math.PI / 180;
         const pts = arco(c[0], c[1], r, a0, a1, c[2]);
         if (circ) pts.length -= 3;
-        linea(capa, pts, M, circ, attrE(e, { radio: r }));
+        linea(capa, pts, M, circ, attrE(e, { radio: r }), arcoCon(M, c, r, a0, a1));
         break;
       }
       case 'ELLIPSE': {
@@ -420,6 +430,9 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
         for (const a of e.at || []) { const tag = limpiarTexto(String(valor(a, 2, ''))); if (tag) attr[tag] = limpiarTexto(String(valor(a, 1, ''))); }
         const pi = ap(O, ...ins); cuenta(1);
         capas.de(capa).punto(pi[0], pi[1], pi[2], attr);
+        // lo que se dibuja a continuación es de esta inserción (en las anidadas, de la de fuera)
+        const fuera = !capas.bloque;
+        if (fuera) { puntosBloque.push(attr); capas.bloque = puntosBloque.length; }
         if (b && !/^\*(Model|Paper)_Space/i.test(nombre) && !(b.flags & 4)) {
           if (enPila.has(nombre) || prof > 12) { avisos.add('Hay bloques anidados en bucle o a demasiada profundidad: se cortan.'); }
           else {
@@ -436,6 +449,7 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
         } else if (!b) avisos.add(`Falta la definición de algún bloque (p. ej. «${nombre}»).`);
         else if (b.flags & 4) avisos.add('Las referencias externas (xref) no se cargan.');
         for (const a of e.at || []) entidad(a, M0, capa, prof);
+        if (fuera) capas.bloque = 0;
         break;
       }
       case 'DIMENSION': {
@@ -537,7 +551,7 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
   const insunits = numeroUnidades(cab.$INSUNITS), unidades = nombreUnidades(insunits);
   if (insunits && insunits !== 6) avisos.add(`Unidades del dibujo: ${unidades} (no se convierten).`);
   return nuevoArchivo(nombreArchivo, 'DXF ' + (info.ver || '') + (info.cod === 'binario' ? ' binario' : ''), null, lista, [...avisos],
-    { version: info.ver, codificacion: info.cod, unidades, insunits });
+    { version: info.ver, codificacion: info.cod, unidades, insunits, ...(puntosBloque.length ? { bloques: { puntos: puntosBloque, dentro: capas.dentro } } : {}) });
 }
 
 /** Área en planta de una malla. */

@@ -4,7 +4,7 @@ import { $ } from '../ui/comun.js';
 export const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev'; // lo fija la compilación
 
 export const E = {
-  archivos: [],          // { id, a: archivo del modelo, doc?, fuente?, campo?, mediciones?, plegado? }
+  archivos: [],          // { id, a: archivo del modelo, doc?, fuente?, dibujo?, cambios?, campo?, mediciones?, plegado? }
   sig: 1,                // id del próximo archivo
   vista: { fam: 'local' },
   vistaAuto: true,
@@ -22,6 +22,9 @@ export const deClave = (k) => {
   const ent = E.archivos.find((x) => x.id === id);
   return ent ? { ent, capa: ent.a.capas[i], i } : null;
 };
+
+/** true si el archivo tiene cambios (en su hoja de puntos, en el dibujo o hechos con «Editar») que no se han guardado ni exportado. */
+export const sinGuardar = (ent) => !!(ent.doc?.sucio || ent.dibujo?.sucio || (ent.cambios && ent.cambios.v !== ent.cambios.guardada));
 
 /** Texto de la barra de estado. */
 export const estado = (t) => { $('#msg').textContent = t; };

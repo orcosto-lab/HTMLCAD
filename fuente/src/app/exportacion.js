@@ -14,6 +14,7 @@ import { fmt } from '../nucleo/texto.js';
 import { avisar, fmtTam, guardarArchivo, miles } from '../ui/comun.js';
 import { FORMATOS, pedirExportacion } from '../ui/exportar.js';
 import { E, VERSION, deClave } from './estado.js';
+import { marcarExportados, versiones } from './cambios.js';
 import { guardarDwg } from './lector.js';
 import { aVista, visor } from './vista.js';
 
@@ -28,11 +29,13 @@ export async function exportar() {
   if (!o) return;
   try {
     const F = FORMATOS[o.fmt];
-    let r, capas = [], avisos = [], tol = 0.001, insunits, porMetro, porMetroZ;
+    let r, enteros = [], capas = [], avisos = [], tol = 0.001, insunits, porMetro, porMetroZ;
     if (F.vista) r = await exportarVista(o);
     else {
       // las ortofotos son solo fondo: no se exportan
       const filtro = o.que === 'sel' && sel ? (c) => c === sel.capa && !c.imagen : (c) => c.visible && !c.imagen;
+      // archivos que salen con todas sus capas: lo dibujado y lo modificado queda guardado (el texto solo lleva puntos)
+      if (o.fmt !== 'csv') enteros = versiones(E.archivos.filter((x) => x.a.capas.every(filtro)));
       // el aspa y los textos que un punto COGO trae dibujados solo hacen falta si sale como punto normal en un DXF o un DWG
       const puntoNormal = !o.bloques && (o.fmt === 'dxf' || (o.fmt === 'dwg' && !o.cogo));
       ({ capas, avisos, insunits, porMetro, porMetroZ } = prepararCapas(archivos, filtro, o.crs, E.vista, { enMetros: o.enMetros, sinDibujos: !puntoNormal }));
@@ -78,6 +81,7 @@ export async function exportar() {
       nombre = await guardarArchivo(r.bytes, `${sinExt}.${F.ext}`, F.mime, F.nombre, F.ext);
     }
     if (!nombre) return;
+    marcarExportados(enteros);
     const todos = [...avisos, ...(r.avisos || [])];
     const n = r.n ?? (r.cuenta ? Object.values(r.cuenta).reduce((a, b) => a + b, 0) : 0);
     avisar(`Exportado: ${nombre} (${miles(n)} elementos, ${fmtTam(r.bytes.length)}).` + (todos.length ? ' ' + todos.join(' ') : ''), '', 9000);

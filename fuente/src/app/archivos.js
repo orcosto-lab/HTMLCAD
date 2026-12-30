@@ -8,13 +8,16 @@ import { cajaRobusta, cajasDeCapa } from '../nucleo/encuadre.js';
 import { $, avisar, confirmar, esc, fmtTam, guardarPref, leerPref, miles } from '../ui/comun.js';
 import { esIos } from '../ui/plataforma.js';
 import { pedirOpcionesPuntos } from '../ui/importar.js';
-import { E, clave, deClave, estado } from './estado.js';
+import { E, clave, deClave, estado, sinGuardar } from './estado.js';
 import { aVista, fondo, visor } from './vista.js';
 import { pintarPanel } from './panel.js';
 import { pintarBarra } from './barra.js';
 import { cerrarFicha, elegirArchivo, elegirCapa } from './seleccion.js';
 import { cerrarHoja, hoja } from './edicion.js';
 import { gps } from './gps.js';
+import { olvidar } from './cambios.js';
+import { dibujoCerrado, revisarTrazo, trazo } from './dibujo.js';
+import { soltarElegido } from './modificar.js';
 
 /** Caja de los datos sin los elementos sueltos lejanos (ver nucleo/encuadre.js): [xmin, ymin, zmin, xmax, ymax, zmax] */
 function caja(capas) {
@@ -42,6 +45,7 @@ function cajaVista(ent) {
 
 /** Vuelve a dibujar todo (al cambiar el sistema de la vista o el origen). */
 export function reconstruir(ajustar = true) {
+  revisarTrazo();
   visor.limpiar();
   const cajas = E.archivos.map(cajaVista).filter(Boolean);
   if (cajas.length) {
@@ -54,6 +58,7 @@ export function reconstruir(ajustar = true) {
     if (!ajustar) visor.trasladar(antes[0] - visor.origen[0], antes[1] - visor.origen[1], antes[2] - visor.origen[2]);
   }
   for (const ent of E.archivos) dibujarArchivo(ent);
+  trazo?.resaltarSel();
   fondo.reiniciar();
   if (ajustar) visor.ajustar();
   pintarPanel(); pintarBarra();
@@ -62,6 +67,18 @@ export function reconstruir(ajustar = true) {
 export function dibujarArchivo(ent) {
   const f = aVista(ent);
   ent.a.capas.forEach((c, i) => visor.ponerCapa(clave(ent.id, i), c, f));
+}
+/** Cambia el contenido de un archivo por otro nuevo; conserva, por su nombre, la visibilidad y el color de las capas y cuál está elegida. */
+export function cambiarContenido(ent, a) {
+  soltarElegido(ent);
+  const antes = new Map(ent.a.capas.map((c) => [c.nombre, c])), sel = E.sel && deClave(E.sel), elegida = sel?.ent === ent ? sel.capa.nombre : null;
+  ent.a.capas.forEach((_, i) => visor.quitarCapa(clave(ent.id, i)));
+  for (const c of a.capas) { const v = antes.get(c.nombre); if (v) { c.visible = v.visible; c.color = v.color; } }
+  ent.a = a;
+  dibujarArchivo(ent);
+  if (elegida !== null) { const i = a.capas.findIndex((c) => c.nombre === elegida); elegirCapa(i >= 0 ? clave(ent.id, i) : null); }
+  if (E.tablaArch === ent.id) elegirArchivo(ent.id);
+  pintarPanel();
 }
 /** Con la vista automática, la recalcula; true si ha cambiado. */
 export function revisarVista() {
@@ -86,10 +103,12 @@ export function añadirArchivo(a, ajustar = true) {
 }
 export async function quitarArchivo(id) {
   const ent = E.archivos.find((x) => x.id === id); if (!ent) return;
-  if (ent.doc?.sucio && !await confirmar(`«${ent.doc.nombre}» tiene cambios sin guardar. ¿Cerrarlo sin guardar?`, 'Cerrar sin guardar')) return;
+  if (sinGuardar(ent) && !await confirmar(`«${ent.a.nombre}» tiene cambios sin guardar. ¿Cerrarlo sin guardar?`, 'Cerrar sin guardar')) return;
   if (ent.doc && hoja.doc === ent.doc) cerrarHoja();
   ent.a.capas.forEach((_, i) => visor.quitarCapa(clave(id, i)));
   E.archivos = E.archivos.filter((x) => x !== ent);
+  olvidar(ent); soltarElegido(ent);
+  if (ent.dibujo) dibujoCerrado();
   if (E.tablaArch === id) elegirArchivo(null);
   if (E.sel && deClave(E.sel) === null) elegirCapa(null);
   cerrarFicha();
@@ -181,6 +200,6 @@ export function iniciarArchivos() {
   addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('arrastrando'); });
   addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('arrastrando'); });
   addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('arrastrando'); abrir(e.dataTransfer.files); });
-  // aviso al cerrar la página con puntos editados sin guardar
-  addEventListener('beforeunload', (e) => { if (E.archivos.some((x) => x.doc?.sucio)) { e.preventDefault(); e.returnValue = ''; } });
+  // aviso al cerrar la página con puntos editados o un dibujo sin guardar
+  addEventListener('beforeunload', (e) => { if (E.archivos.some(sinGuardar)) { e.preventDefault(); e.returnValue = ''; } });
 }

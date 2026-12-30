@@ -66,6 +66,20 @@ export function calcular(modo, v, crs) {
 const m = (v) => (isFinite(v) ? fmt(v, 3) + ' m' : '—');
 const m2 = (v) => (isFinite(v) ? fmt(v, 3) + ' m²' + (v >= 10000 ? ` (${fmt(v / 10000, 4)} ha)` : '') : '—');
 
+/**
+ * Punto bajo el píxel: enganchado (con su coordenada original), sobre una superficie o en el plano (planta):
+ * { rel, abs, tipo }, o null (en 3D, fuera de todo). enganche: buscar puntos y vértices a menos de tol píxeles;
+ * cota(h): cota relativa que corregir a la de la superficie, o null. La usan Medir y Dibujar.
+ */
+export function capturarPunto(visor, px, py, { enganche, tol, cota }) {
+  const o = visor.origen, abs = (rel, z) => [rel[0] + o[0], rel[1] + o[1], z];
+  if (enganche) { const s = visor.enganchar(px, py, tol); if (s) return { rel: s.rel, abs: s.abs || abs(s.rel, s.rel[2] + o[2]), tipo: s.tipo }; }
+  const h = visor.rayoTin(px, py);
+  if (h) { const z = cota?.(h), rel = z == null ? h.rel : [h.rel[0], h.rel[1], z]; return { rel, abs: abs(rel, rel[2] + o[2]), tipo: 'superficie' }; }
+  if (!visor.es3d) { const [x, y] = visor.pantallaAPlanta(px, py), rel = [x, y, NaN]; return { rel, abs: abs(rel, NaN), tipo: 'libre' }; }
+  return null;
+}
+
 export class Medida {
   /** ev: { crs: () => sistema de la vista, cambio: () => {}, unidad: () => 'sex' | 'cen' | 'ambas' } */
   constructor(visor, ev) {
@@ -85,15 +99,7 @@ export class Medida {
   ponerModo(modo) { this.nueva(); this.modo = modo; this.ev.cambio(); }
   get unidad() { return this.ev.unidad?.() || 'ambas'; }
 
-  /** Punto bajo el píxel: enganchado (con su coordenada original), sobre una superficie o en el plano (planta). */
-  capturar(px, py, libre) {
-    const o = this.visor.origen, abs = (rel, z) => [rel[0] + o[0], rel[1] + o[1], z];
-    if (!libre && this.enganche) { const s = this.visor.enganchar(px, py, this.ev.tol?.() ?? 10); if (s) return { rel: s.rel, abs: s.abs || abs(s.rel, s.rel[2] + o[2]), tipo: s.tipo }; }
-    const h = this.visor.rayoTin(px, py);
-    if (h) { const z = this.ev.cota?.(h), rel = z == null ? h.rel : [h.rel[0], h.rel[1], z]; return { rel, abs: abs(rel, rel[2] + o[2]), tipo: 'superficie' }; }
-    if (!this.visor.es3d) { const [x, y] = this.visor.pantallaAPlanta(px, py), rel = [x, y, NaN]; return { rel, abs: abs(rel, NaN), tipo: 'libre' }; }
-    return null;
-  }
+  capturar(px, py, libre) { return capturarPunto(this.visor, px, py, { enganche: this.enganche && !libre, tol: this.ev.tol?.() ?? 10, cota: this.ev.cota }); }
   clic(px, py, libre) {
     const p = this.capturar(px, py, libre); if (!p) return;
     if (this.terminada) { this.archivar(); this.v = []; this.va = []; this.terminada = false; }

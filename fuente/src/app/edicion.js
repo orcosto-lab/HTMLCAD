@@ -6,11 +6,12 @@ import { nuevoArchivo } from '../nucleo/modelo.js';
 import { codificar, decodificar } from '../nucleo/texto.js';
 import { $, asaDeAltura, avisar, guardarArchivo, miles } from '../ui/comun.js';
 import { Hoja } from '../ui/hoja.js';
-import { E, clave, deClave } from './estado.js';
+import { E, clave } from './estado.js';
 import { aVista, visor } from './vista.js';
-import { añadirArchivo, dibujarArchivo } from './archivos.js';
+import { añadirArchivo, cambiarContenido } from './archivos.js';
 import { pintarPanel } from './panel.js';
-import { elegirArchivo, elegirCapa, refrescarTabla, tabla } from './seleccion.js';
+import { refrescarTabla, tabla } from './seleccion.js';
+import { soltarElegido } from './modificar.js';
 
 export let hoja = null;
 const FILAS_MUCHAS = 20000; // con más filas, rehacer el documento entero espera a que se deje de teclear
@@ -34,8 +35,8 @@ export function cambiarHojaA(ent) {
   $('#tabla').hidden = false; $('#bTabla').classList.add('activo'); tabla.pintarFilas();
 }
 
-/** Edita los puntos de un archivo de texto (lo vuelve a leer para conservar el texto exacto). */
-export async function editar(ent) {
+/** Documento de un archivo de texto (la primera vez lo vuelve a leer, para conservar el texto exacto), con sus capas al día. */
+export async function documentoDe(ent) {
   if (!ent.doc) {
     const { file, op } = ent.fuente;
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -43,7 +44,12 @@ export async function editar(ent) {
     const bom = dec.cod === 'utf-8' && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF;
     ent.doc = crearDocumento({ texto: dec.texto, sep: op.sep, dec: op.dec, cabecera: op.cabecera, papeles: op.papeles, nombres: op.nombres, porCodigo: op.porCodigo, crs: ent.a.crs, cod: dec.cod, bom, nombre: file.name });
     reconstruirDoc(ent);
-  }
+  } else alDia(ent);
+  return ent.doc;
+}
+/** Edita los puntos de un archivo de texto en la hoja. */
+export async function editar(ent) {
+  await documentoDe(ent);
   if (!$('#hoja').hidden && hoja.doc === ent.doc) { cerrarHoja(); return; }
   mostrarHoja(ent.doc);
 }
@@ -64,6 +70,7 @@ export function editarComoPuntos(ent, i) {
 /** Tras un cambio en la hoja: si solo cambiaron celdas (filas), se pone al día solo lo afectado; si no, se rehace todo. */
 function programarDoc(doc, estructural, filas) {
   const ent = entDe(doc); if (!ent) return;
+  soltarElegido(ent); // lo elegido en «Editar» puede haber cambiado de sitio
   // con un redibujo entero pendiente, las capas aún no tienen los cambios anteriores: no se pueden poner al día por partes
   if (!estructural && filas && !ent.tRedibujo && actualizarDoc(ent, filas)) return;
   clearTimeout(ent.tRedibujo);
@@ -81,21 +88,25 @@ function actualizarDoc(ent, filas) {
   if (!refrescarTabla(ent)) pintarPanel();
   return true;
 }
-/** Vuelve a crear las capas de un documento conservando visibilidad y color de cada capa por su nombre. */
+/** Si las capas de un documento esperan a rehacerse, las rehace ya. */
+export function alDia(ent) { if (ent.tRedibujo) reconstruirDoc(ent); }
+/** Antes de cambiar un documento desde fuera de la hoja: se acaba lo que se esté escribiendo en ella. */
+export function confirmarHoja(doc) {
+  if (!doc || hoja.doc !== doc) return;
+  hoja.confirmarEdicion(false);
+  if (hoja.modoTexto) hoja.ponerTexto(false);
+}
+/** Tras cambiar el documento desde fuera de la hoja; filas: las que cambiaron, si solo cambiaron celdas. */
+export function trasCambiarDoc(doc, estructural, filas) {
+  if (hoja.doc === doc) hoja.despues(estructural, true, filas); else programarDoc(doc, estructural, filas);
+}
+/** Vuelve a crear las capas de un documento. */
 function reconstruirDoc(ent) {
   clearTimeout(ent.tRedibujo); ent.tRedibujo = 0;
-  const antes = new Map(ent.a.capas.map((c) => [c.nombre, c]));
-  const elegida = E.sel && deClave(E.sel)?.ent === ent ? deClave(E.sel).capa.nombre : null;
-  ent.a.capas.forEach((_, i) => visor.quitarCapa(clave(ent.id, i)));
   let a;
   try { a = aArchivo(ent.doc); } catch (e) { a = nuevoArchivo(ent.doc.nombre, 'Puntos (texto, editable)', ent.doc.crs, [], [e.message], {}, 'puntos'); }
-  for (const c of a.capas) { const v = antes.get(c.nombre); if (v) { c.visible = v.visible; c.color = v.color; } }
   a.crs = ent.doc.crs;
-  ent.a = a;
-  dibujarArchivo(ent);
-  if (elegida !== null) { const i = a.capas.findIndex((c) => c.nombre === elegida); elegirCapa(i >= 0 ? clave(ent.id, i) : null); }
-  if (E.tablaArch === ent.id) elegirArchivo(ent.id);
-  pintarPanel();
+  cambiarContenido(ent, a);
 }
 function resaltarFila(doc, r) {
   const ent = entDe(doc), ix = ent?.a.meta?.indice;

@@ -3,11 +3,12 @@
 import * as CRS from '../nucleo/crs.js';
 import { recuento } from '../nucleo/modelo.js';
 import { $, avisar, dialogo, esc, guardarPref, leerPref, miles, pedirCrs } from '../ui/comun.js';
-import { E, clave, deClave } from './estado.js';
+import { E, clave, deClave, estado, sinGuardar } from './estado.js';
 import { visor } from './vista.js';
 import { quitarArchivo, reconstruir, revisarVista } from './archivos.js';
 import { elegirArchivo, elegirCapa, pintarEditar } from './seleccion.js';
 import { cambiarHojaA } from './edicion.js';
+import { cambiarSistemaDibujo } from './dibujo.js';
 import { pedirCurvas } from './curvas.js';
 
 export const pantallaEstrecha = matchMedia('(max-width: 820px), (max-height: 520px)');
@@ -15,6 +16,22 @@ export const panelVisible = () => !document.body.classList.contains('sin-panel')
 export function mostrarPanel(v) {
   document.body.classList.toggle('sin-panel', !v);
   $('#bCapas').classList.toggle('activo', v); $('#bCapas').setAttribute('aria-expanded', String(v));
+}
+
+// Medir y Editar ocupan el sitio del panel de capas (se pliega igual), de una en una; al salir, el panel y el mensaje de
+// la barra de estado vuelven a como estaban.
+const ocupado = { id: null, boton: null, panel: true, estado: '' };
+export function ocuparPanel(id, titulo, boton) {
+  Object.assign(ocupado, { id, boton, panel: panelVisible(), estado: $('#msg').textContent });
+  $('#' + id).hidden = false; $('#panel').classList.add('ocupado', id); $('#panelTitulo').textContent = titulo; mostrarPanel(true);
+  $(boton).classList.add('activo'); $('#lienzo').classList.add('marcando');
+}
+export function liberarPanel() {
+  if (!ocupado.id) return;
+  $('#' + ocupado.id).hidden = true; $('#panel').classList.remove('ocupado', ocupado.id); $('#panelTitulo').textContent = 'Capas'; mostrarPanel(ocupado.panel);
+  $(ocupado.boton).classList.remove('activo'); $('#lienzo').classList.remove('marcando');
+  if (/^(Medir|Editar) \(/.test($('#msg').textContent)) estado(ocupado.estado || 'Listo.');
+  ocupado.id = null;
 }
 
 // Orden de la lista de archivos. Solo cambia cómo se ven en el panel: E.archivos sigue en orden de llegada (de él
@@ -79,7 +96,7 @@ export function pintarPanel() {
       <div class="arch-cab">
         ${sinCapas ? '<span class="plegar-hueco"></span>' : `<button data-acc="plegar" class="mini plegar" aria-expanded="${!ent.plegado}" title="${ent.plegado ? 'Mostrar' : 'Ocultar'} la lista de capas (${a.capas.length})">${ent.plegado ? '▸' : '▾'}</button>`}
         <input type="checkbox" data-acc="visArch" ${todas ? 'checked' : ''} ${!todas && alguna ? 'data-mixto="1"' : ''} title="Mostrar u ocultar todo el archivo">
-        <span class="arch-nombre${E.tablaArch === ent.id ? ' sel' : ''}" data-acc="tablaArch" title="${esc(a.nombre)} · ${esc(a.formato)}${ent.doc?.sucio ? ' · con cambios sin guardar' : ''}. Pulsa para ver en la tabla todos sus elementos">${esc(a.nombre)}${ent.doc?.sucio ? ' •' : ''}</span>
+        <span class="arch-nombre${E.tablaArch === ent.id ? ' sel' : ''}" data-acc="tablaArch" title="${esc(a.nombre)} · ${esc(a.formato)}${sinGuardar(ent) ? ' · con cambios sin guardar' : ''}. Pulsa para ver en la tabla todos sus elementos">${esc(a.nombre)}${sinGuardar(ent) ? ' •' : ''}</span>
         ${sinCapas ? `<input type="color" data-acc="color" data-k="${k0}" value="${a.capas[0].color}" title="Color de los puntos"><span class="cuenta">${miles(recuento(a.capas[0]).puntos)} pt</span>` : ''}
         ${a.avisos.length ? `<button data-acc="avisos" class="mini aviso" title="Avisos de la lectura">⚠ ${a.avisos.length}</button>` : ''}
         <button data-acc="zoom" class="mini" title="Encuadrar este archivo">⌖</button>
@@ -111,6 +128,7 @@ async function clicEnPanel(e) {
     if (!c) return;
     ent.a.crs = c;
     if (ent.doc) ent.doc.crs = c;
+    if (ent.dibujo) cambiarSistemaDibujo(ent.dibujo, c);
     if (!revisarVista()) { ent.a.capas.forEach((_, i) => visor.quitarCapa(clave(ent.id, i))); }
     reconstruir(false);
   } else if (acc === 'visArch') {

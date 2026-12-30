@@ -964,6 +964,40 @@ console.log('Arreglos de la V0.7.10');
   ok(ar2.length === 36 && pares.size === 6, `aristas: ${ar2.length / 6} aristas únicas en un tetraedro sin base`);
 }
 
+console.log('Arcos y círculos (V0.10.3)');
+{
+  const A = await imp('nucleo/arcos.js'), M = await imp('nucleo/modificar.js'), D = await imp('nucleo/dibujo.js');
+  const { escribirDxf } = await imp('escritores/dxf.js'), { prepararDwg, escribirDwg } = await imp('escritores/dwg.js'), { prepararCapas } = await imp('escritores/comun.js');
+  const { leerDxf } = await imp('lectores/dxf.js'), { leerDwg } = await imp('lectores/dwg.js');
+  const X = 440000, Y = 4470000, cerca = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+  const a = A.arcoPor3([X + 10, Y, 1], [X, Y + 10, 1], [X - 10, Y, 1]), h = A.arcoPor3([X - 10, Y], [X, Y + 10], [X + 10, Y]);
+  ok(cerca(a.cx, X) && cerca(a.cy, Y) && cerca(a.r, 10) && cerca(a.a0, 0) && cerca(a.a1, Math.PI) && cerca(h.a0, a.a0) && cerca(h.a1, a.a1), 'Arco por 3 puntos; en sentido horario es el mismo');
+  const g = A.arcoPor3([X, Y - 10], [X + 10, Y], [X, Y + 10]);
+  ok(cerca(g.a0, 1.5 * Math.PI) && cerca(g.a1, 2.5 * Math.PI) && !A.arcoPor3([X, Y], [X + 5, Y + 5], [X + 9, Y + 9]) && !A.arcoPor3([X, Y], [X + 5, Y], [X, Y]), 'Pasando por el este; tres puntos en línea, no');
+  const flecha = (r) => { const v = A.verticesArco(A.circulo(0, 0, r), 0, true); return r - Math.hypot((v[0] + v[3]) / 2, (v[1] + v[4]) / 2); };
+  ok(flecha(0.5) < 0.001 && flecha(10) < 0.00101 && flecha(100) < 0.00101 && flecha(500) < 0.0025, `Los tramos se separan 1 mm como mucho hasta 100 m de radio (${[0.5, 10, 100, 500].map((r) => flecha(r).toFixed(5))})`);
+  const d = D.crearDibujo({ fam: 'etrs', zona: 30 }, [{ t: 'l', xyz: A.verticesArco(a, 7), cerrada: false, c: 'ACERA', arco: a }, { t: 'l', xyz: A.verticesArco(A.circulo(X + 50, Y, 2.5), NaN, true), cerrada: true, c: 'POZO', arco: A.circulo(X + 50, Y, 2.5) }]);
+  const ar = D.archivoDeDibujo(d), d2 = D.leerDibujo(JSON.parse(JSON.stringify(D.datosDeDibujo(d))));
+  ok(d2.elementos[0].arco.r === a.r && d2.elementos[1].arco.a1 === 2 * Math.PI && !D.leerDibujo({ v: 1, crs: d.crs, elementos: [{ t: 'l', xyz: [0, 0, 0, 1, 1, 1], arco: { cx: 0, cy: null, r: 1, a0: 0, a1: 1 } }] }).elementos[0].arco, 'La copia automática los conserva; uno mal guardado queda en polilínea');
+  const l = ar.capas[0].lineas[0];
+  ok(l.arco && [M.ponerVertice(l, 1, [0, 0, 0]), M.insertarVertice(l, 1, [0, 0, 0]), M.quitarVertice(l, 1), ...M.partir(l, 3), M.unir(l, l).linea, M.cambiarCierre(l)].every((q) => !q.arco), 'Al cambiar sus vértices deja de ser un arco');
+  const V = path.join(AQUI, '..', 'fuente', 'vendor'), { default: crear } = await import(pathToFileURL(path.join(V, 'libredwg-web', 'libredwg-web.js')).href);
+  const rec = { wasm: fs.readFileSync(path.join(V, 'libredwg-web', 'libredwg-web.wasm')), crear };
+  const bien = (q) => { const x = q.capas.find((c) => c.nombre === 'ACERA').lineas[0], c = q.capas.find((k) => k.nombre === 'POZO').lineas[0]; return x.attr.tipo === 'ARC' && c.attr.tipo === 'CIRCLE' && c.cerrada && cerca(x.arco.cx, X) && cerca(x.arco.cy, Y) && cerca(x.arco.r, 10) && cerca(x.arco.a0, 0) && cerca(x.arco.a1, Math.PI) && x.xyz[2] === 7 && cerca(c.arco.r, 2.5) && cerca(c.arco.cx, X + 50); };
+  const dxf = escribirDxf(ar.capas, {}), txt = new TextDecoder().decode(dxf.bytes);
+  ok(dxf.cuenta.lineas === 2 && !/POLYLINE/.test(txt) && bien(leerDxf(dxf.bytes, 'a.dxf')), 'DXF: ARC y CIRCLE, y al abrirlo siguen siéndolo');
+  const p = prepararDwg(ar.capas, { insunits: 6 }), dwg = await leerDwg(await escribirDwg(fs.readFileSync(path.join(V, 'escritor-dwg', 'escritor-dwg.wasm')), p.datos), 'a.dwg', rec);
+  ok(p.cuenta.lineas === 2 && bien(dwg), 'DWG: ARC y CIRCLE');
+  const otro = prepararCapas([ar], () => true, { fam: 'etrs', zona: 31 }, null);
+  ok(otro.capas.every((c) => c.lineas.every((q) => !q.arco)) && otro.avisos.some((q) => /salen como polilíneas/.test(q)) && prepararCapas([ar], () => true, d.crs, null).capas[0].lineas[0].arco, 'A otro sistema van como polilíneas, y se avisa');
+  const pa = A.pieEnArco(a, 7, false, X + 3, Y + 11), pf = A.pieEnArco(a, 7, false, X + 9, Y - 3), pd = A.pieEnArcoADistancia(a, 7, 10 * Math.PI / 2), px = (pa.x - X - 3) * pa.normal[1] - (pa.y - Y - 11) * pa.normal[0];
+  ok(cerca(px, 0) && cerca(Math.hypot(pa.x - X, pa.y - Y), 10) && cerca(pf.x, X + 10) && cerca(pf.s, 0) && cerca(pd.x, X) && cerca(pd.y, Y + 10) && cerca(A.pieEnArcoADistancia(a, 7, 5, true).s, 10 * Math.PI - 5) && !A.pieEnArcoADistancia(a, 7, 31.42), 'Perpendicular a un arco: por su radio, pasa por el punto dado y las distancias van sobre el arco');
+  // dentro de un bloque girado y a escala; con escalas distintas o visto por debajo, polilínea
+  const ins = (...m) => ['0', 'SECTION', '2', 'BLOCKS', '0', 'BLOCK', '2', 'B', '70', '0', '10', '0', '20', '0', '30', '0', '0', 'ARC', '8', 'C', '10', '1', '20', '0', '30', '0', '40', '1', '50', '0', '51', '90', '0', 'ENDBLK', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'INSERT', '8', '0', '2', 'B', '10', '10', '20', '0', '30', '0', ...m, '0', 'ENDSEC', '0', 'EOF'].join('\n');
+  const de = (...m) => leerDxf(new TextEncoder().encode(ins(...m)), 'b.dxf').capas.find((c) => c.lineas.length).lineas[0], q = de('41', '2', '42', '2', '43', '2', '50', '90');
+  ok(cerca(q.arco.cx, 10) && cerca(q.arco.cy, 2) && cerca(q.arco.r, 2) && cerca(q.arco.a0, Math.PI / 2) && cerca(q.arco.a1, Math.PI) && cerca(q.xyz[0], q.arco.cx + 2 * Math.cos(q.arco.a0)) && !de('41', '2', '42', '1').arco && !de('41', '-1', '42', '1').arco, 'En un bloque girado y a escala sigue siendo un arco; deformado o en simetría, no');
+}
+
 console.log('Guardar en DWG (V0.9.0 a V0.9.5)');
 {
   const { numerarCogo, escalarEstilo, ESTILO_COGO, prepararDwg, escribirDwg, nombreCapaDwg } = await imp('escritores/dwg.js');
@@ -1092,6 +1126,102 @@ console.log('Guardar en DWG (V0.9.0 a V0.9.5)');
   ok(!aviso('Obra Ñ 2') && /«Topografia»/.test(aviso(' STANDARD ')) && /«a_b»/.test(aviso('a/b')) && /«Topografia»/.test(aviso('')), 'COGO: un nombre de estilo que no vale se cambia y se avisa');
   const roto = await escribirDwg(wasm, n.datos.slice(0, -5)).then(() => '', (e) => e.message);
   ok(roto === 'Escritor de DWG: Dibujo incompleto', `Un dibujo cortado da error, no un DWG a medias: ${roto}`);
+}
+
+console.log('Dibujo');
+{
+  const D = await imp('nucleo/dibujo.js'), cerca = (a, b, t = 1e-9) => Math.abs(a - b) <= t;
+  ok(D.leerNumero(' 12,5 ') === 12.5 && D.leerNumero('-.5') === -0.5 && Number.isNaN(D.leerNumero('')) && D.leerNumero('1.234,5') === null && D.leerNumero('12a') === null && D.leerNumero('1e5') === null, 'Números escritos: coma o punto; lo dudoso se rechaza');
+  const d = D.crearDibujo({ fam: 'etrs', zona: 30 });
+  ok(D.siguienteNumero(d, 300) === '301' && D.siguienteNumero(null, 0) === '1', 'Numeración: sigue a la de los archivos abiertos');
+  const añadir = (e) => D.poner(d, [...d.elementos, e]);
+  añadir({ t: 'p', n: '09', x: 1, y: 2, z: NaN, c: 'A' });
+  ok(D.siguienteNumero(d, 300) === '10', 'Numeración: 09 → 10');
+  añadir({ t: 'p', n: '8', x: 1, y: 2, z: 3, c: '' }); añadir({ t: 'p', n: 'BASE', x: 5, y: 2, z: 3, c: '' });
+  ok(D.siguienteNumero(d) === '9' && D.siguienteNumero({ elementos: ['7', '9', '8'].map((n) => ({ t: 'p', n })) }) === '10', 'Numeración: sigue al último con cifras y se salta los usados');
+  añadir({ t: 'l', xyz: [0, 0, 1, 5, 0, 2, 5, 5, NaN], cerrada: true, c: 'A' });
+  const a = D.archivoDeDibujo(d);
+  ok(a.capas.map((c) => c.nombre).join() === 'A,Dibujo' && a.capas[0].lineas[0].cerrada && a.capas[0].puntos.attr[0].codigo === 'A' && a.meta.indice[1].punto.join() === '1,2' && a.meta.indice[0].linea.join() === '3', 'Una capa por código, con el elemento de cada punto y línea');
+  const todos = d.elementos, v0 = d.version;
+  D.poner(d, []);
+  ok(!d.sucio && d.version > v0 && D.archivoDeDibujo(d).capas.length === 0, 'Un dibujo vacío no tiene nada que guardar');
+  D.poner(d, todos);
+  const v = D.leerDibujo(JSON.parse(JSON.stringify(D.datosDeDibujo(d))));
+  ok(JSON.stringify(v.elementos) === JSON.stringify(d.elementos) && Number.isNaN(v.elementos[0].z) && v.sucio, 'La copia guardada se lee igual');
+  ok(D.leerDibujo({ v: 1, crs: { fam: 'local' }, elementos: [{ t: 'p', x: null, y: 1 }, { t: 'l', xyz: [1, 2] }] }) === null && D.leerDibujo(null) === null, 'Una copia estropeada se descarta');
+  // perpendicular: línea en L con un tramo vertical en medio, en coordenadas UTM
+  const X = 440000, Y = 4470000, L = [X, Y, 100, X + 10, Y, 110, X + 10, Y, 120, X + 10, Y + 10, 130];
+  const p = D.pieEnLinea(L, false, X + 4, Y + 3);
+  ok(cerca(p.x, X + 4) && cerca(p.y, Y) && cerca(p.z, 104, 1e-6) && cerca(D.alturaSobre(p, X + 4, Y + 3), 3), 'Pie en la línea, con su cota y su lado');
+  const [ex, ey] = D.extremoPerpendicular(p, -2.5);
+  ok(cerca(ex, X + 4) && cerca(ey, Y - 2.5), 'Extremo de la perpendicular, a la derecha con longitud negativa');
+  ok(D.pieEnLinea(L, false, X + 10, Y, 0).tramo === 0 && D.pieEnLinea(L, false, X + 10, Y, 2).tramo === 2, 'En un vértice manda el tramo elegido');
+  let mal = 0; // con coordenadas pequeñas el vértice calculado desde cada tramo no sale idéntico
+  for (let i = 1; i < 3000; i++) { const q = (k) => (Math.sin(i * k) + 1) * 50, l = [q(1.1), q(2.3), 0, q(3.7), q(4.9), 0, q(5.3), q(6.1), 0]; if (D.pieEnLinea(l, false, l[3], l[4], 0).tramo !== 0 || D.pieEnLinea(l, false, l[3], l[4], 1).tramo !== 1) mal++; }
+  ok(mal === 0, 'Y también con coordenadas pequeñas');
+  ok(D.longitudPlanta(L, false) === 20 && cerca(D.pieADistancia(L, false, 13).y, Y + 3) && cerca(D.pieADistancia(L, false, 13, true).x, X + 7) && D.pieADistancia(L, false, 20.0005).y === Y + 10 && !D.pieADistancia(L, false, 21) && !D.pieADistancia(L, false, -1), 'Arranque a una distancia de cualquiera de los extremos');
+  ok(D.pieEnLinea([0, 0, 1, 0, 0, 9], false, 1, 1) === null, 'Una línea vertical no tiene perpendicular en planta');
+  ok(D.mayorNumero([a, { capas: [{ puntos: { attr: [{ punto: '41' }, { nombre: 'N900' }, null] } }] }]) === 41, 'Mayor número entre los archivos abiertos');
+}
+
+console.log('Modificar');
+{
+  const M = await imp('nucleo/modificar.js');
+  const L = (cerrada, ...v) => ({ t: 'l', xyz: v.flat(), cerrada, c: 'A' }), s = (l) => Array.from(l.xyz).join();
+  const l = L(false, [0, 0, 1], [10, 0, 2], [10, 10, 3], [0, 10, 4]), c = { ...l, cerrada: true }, copia = s(l);
+  ok(s(M.ponerVertice(l, 1, [11, 1, 9])) === '0,0,1,11,1,9,10,10,3,0,10,4' && s(M.insertarVertice(c, 4, [0, 5, 2.5])).endsWith('0,10,4,0,5,2.5') && s(M.quitarVertice(l, 0)) === '10,0,2,10,10,3,0,10,4', 'Vértices: mover, poner (también en el tramo que cierra) y quitar');
+  ok(M.quitarVertice(L(false, [0, 0, 0], [1, 0, 0]), 0) === null && M.quitarVertice(L(true, [0, 0, 0], [1, 0, 0], [1, 1, 0]), 0) === null, 'Una línea conserva 2 vértices; una cerrada, 3');
+  const p = M.partir(l, 2), pc = M.partir(c, 1);
+  ok(p.length === 2 && s(p[0]) === '0,0,1,10,0,2,10,10,3' && s(p[1]) === '10,10,3,0,10,4' && p[1].c === 'A' && !M.partir(l, 0) && !M.partir(l, 3), 'Partir por un vértice: dos líneas; por un extremo, no');
+  ok(pc.length === 1 && !pc[0].cerrada && s(pc[0]) === '10,0,2,10,10,3,0,10,4,0,0,1,10,0,2', 'Partir una cerrada: una abierta que empieza y acaba ahí');
+  const a = L(false, [0, 0, 1], [5, 0, 1]), b1 = [5, 0, 1], b2 = [9, 0, 7];
+  ok(['5,0,1,9,0,7', '9,0,7,5,0,1'].every((_, i) => s(M.unir(a, i ? L(false, b2, b1) : L(false, b1, b2)).linea) === '0,0,1,5,0,1,9,0,7'), 'Unir por el final, venga la otra en el sentido que venga: un solo vértice y el sentido de la primera');
+  ok([[[0, 0, 1], [-4, 0, 3]], [[-4, 0, 3], [0, 0, 1]]].every((q) => s(M.unir(a, L(false, ...q)).linea) === '-4,0,3,0,0,1,5,0,1'), 'Unir por el principio');
+  const h = M.unir(a, L(false, [8, 4, 0], [20, 0, 0])), dz = M.unir(a, L(false, [5, 0, 2], [9, 0, 7])), nan = M.unir(L(false, [0, 0, 1], [5, 0, NaN]), L(false, [5, 0, 2], [9, 0, 7]));
+  ok(h.hueco === 5 && !h.juntos && !dz.juntos && nan.juntos && h.linea.xyz.length === 12 && dz.linea.xyz.length === 12 && nan.linea.xyz.length === 9 && nan.linea.xyz[5] === 2, 'Unir con hueco pone un tramo; con cotas distintas quedan los dos vértices; sin cota toma la conocida');
+  ok(M.cambiarCierre(c).cerrada === false && M.cambiarCierre(L(false, [0, 0, 0], [5, 0, 0], [5, 5, 0], [0, 0, NaN])).xyz.length === 9 && M.cambiarCierre(a) === null, 'Cerrar no repite el vértice si ya acababa donde empieza; con 2 vértices no se puede');
+  ok(s(l) === copia, 'Ninguna operación cambia la línea que recibe');
+  const at = { nombre: '7', bloque: 'ARBOL', cota: 5, COTA: '5.000' }, n = M.conDatos(at, { n: '8', c: 'PINO', z: 6 }, 5);
+  ok(n.nombre === '8' && n.punto === undefined && n.codigo === 'PINO' && n.bloque === 'ARBOL' && n.cota === 6 && n.COTA === '6.000' && M.conDatos(at, { n: '7', c: 'ARBOL', z: 5 }, 5) === at, 'Número, código y cota cambian en el campo que los tenía; lo que no cambia se queda igual');
+  // un archivo con un punto COGO, su aspa y sus textos
+  const k = { clase: 'AECC_COGO_POINT', handle: 'A1' }, capa = (nombre, puntos, lineas, textos) => ({ nombre, puntos, lineas, textos, poligonos: [], tin: null });
+  const f = { capas: [
+    capa('P', { xyz: Float64Array.from([1, 1, 5, 2, 2, 6, 3, 3, 7]), attr: [null, { punto: '12', codigo: 'EJE', origen: 'Civil 3D', handle: 'A1' }, null] }, [], []),
+    capa('D', { xyz: new Float64Array(0), attr: null }, [{ xyz: Float64Array.from([1.8, 2, 6, 2.2, 2, 6]), cerrada: false, attr: k }, { xyz: Float64Array.from([0, 0, 0, 1, 1, 1]), cerrada: false, attr: null }, { xyz: Float64Array.from([2, 1.8, 6, 2, 2.2, 6]), cerrada: false, attr: k }], ['12', '6.00', 'EJE'].map((texto) => ({ x: 2, y: 2, z: 6, texto, attr: k }))),
+  ] };
+  const foto = () => JSON.stringify(f.capas.map((q) => [Array.from(q.puntos.xyz), q.puntos.attr, q.lineas.map((x) => Array.from(x.xyz)), q.textos])), antes = foto();
+  const attr = f.capas[0].puntos.attr[1], v0 = { n: '12', c: 'EJE', x: 2, y: 2, z: 6 }, v1 = { n: '13', c: 'EJE', x: 4, y: 2, z: 6.5 };
+  const ch = [{ ci: 0, lista: 'puntos', i: 1, quita: [{ xyz: [2, 2, 6], attr }], pone: [{ xyz: [4, 2, 6.5], attr: M.conDatos(attr, v1, 6) }] }, ...M.cambiosDelDibujo(f, attr, v0, v1)];
+  const r = M.aplicarCambios(f, ch);
+  ok(r.mover.get(0).join() === '1' && [...r.rehacer].join() === '1' && Array.from(f.capas[1].lineas[0].xyz).map((v) => +v.toFixed(3)).join() === '3.8,2,6.5,4.2,2,6.5' && f.capas[1].lineas[1].xyz[3] === 1 && f.capas[1].textos.map((t) => t.texto).join() === '13,6.50,EJE' && f.capas[1].textos[0].x === 4, 'El aspa y los textos de un punto COGO van con él');
+  ok(M.puntoDeDibujo(f, { attr: k }).i === 1 && M.puntoDeDibujo(f, { attr: null }) === null, 'El aspa sabe de qué punto es');
+  M.aplicarCambios(f, ch, true);
+  ok(foto() === antes, 'Deshacer lo deja igual que estaba');
+  const bo = [{ ci: 0, lista: 'puntos', i: 1, quita: [{ xyz: [2, 2, 6], attr }], pone: [] }, ...M.cambiosDelDibujo(f, attr, v0, null)].sort((p, q) => q.i - p.i);
+  M.aplicarCambios(f, bo);
+  ok(f.capas[0].puntos.xyz.join() === '1,1,5,3,3,7' && f.capas[0].puntos.attr.length === 2 && f.capas[1].lineas.length === 1 && !f.capas[1].textos.length, 'Borrar un punto COGO quita también su dibujo');
+  M.aplicarCambios(f, bo, true);
+  ok(foto() === antes, 'Y deshacerlo lo devuelve todo a su sitio');
+}
+
+{
+  // bloques: lo de dentro de cada inserción va con su punto (aquí, con otro bloque anidado y un atributo)
+  const M = await imp('nucleo/modificar.js'), { leerDxf } = await imp('lectores/dxf.js');
+  const par = (...l) => l.map(([c, v]) => `${c}\n${v}`).join('\n');
+  const lin = (x) => par([0, 'LINE'], [8, '0'], [10, -1], [20, x], [30, 0], [11, 1], [21, x], [31, 0]);
+  const ins = (n, x, z, m) => par([0, 'INSERT'], [8, 'A'], [2, n], [10, x], [20, 0], [30, z], ...m);
+  const dxf = [par([0, 'SECTION'], [2, 'BLOCKS']), par([0, 'BLOCK'], [8, '0'], [2, 'B'], [70, 0], [10, 0], [20, 0], [30, 0]), lin(0), par([0, 'ENDBLK']),
+    par([0, 'BLOCK'], [8, '0'], [2, 'P'], [70, 0], [10, 0], [20, 0], [30, 0]), lin(1), lin(2), ins('B', 5, 0, []), par([0, 'ENDBLK'], [0, 'ENDSEC'], [0, 'SECTION'], [2, 'ENTITIES']),
+    ...[10, 20].map((x) => ins('P', x, 7, [[66, 1], [0, 'ATTRIB'], [8, 'A'], [10, x], [20, 0], [30, 7], [40, 1], [1, 'N' + x], [2, 'NUMERO'], [0, 'SEQEND']])), par([0, 'ENDSEC'], [0, 'EOF'])].join('\n') + '\n';
+  const leido = await leerDxf(new TextEncoder().encode(dxf), 'b.dxf'), a = structuredClone(leido); // como llega del trabajador
+  const ca = a.capas.findIndex((c) => c.nombre === 'A'), c = a.capas[ca], foto = () => JSON.stringify(a.capas.map((q) => [Array.from(q.puntos.xyz), q.puntos.attr, q.lineas.map((x) => Array.from(x.xyz)), q.textos.map((t) => [t.x, t.z, t.texto])])), antes = foto();
+  const i = c.puntos.attr.findIndex((x) => x.NUMERO === 'N20'), at = c.puntos.attr[i], v0 = { n: 'N20', c: 'P', x: 20, y: 0, z: 7 };
+  const ch = M.cambiosDelDibujo(a, at, v0, { ...v0, n: 'N21', x: 120, z: 8 });
+  M.aplicarCambios(a, ch);
+  const todas = a.capas.flatMap((q) => q.lineas), xs = todas.map((l) => l.xyz[0]);
+  ok(todas.length === 6 && xs.filter((x) => x > 100).length === 3 && xs.filter((x) => x < 20).length === 3 && todas.find((l) => l.xyz[0] > 100).xyz[2] === 8 && c.textos.map((t) => t.texto).sort().join() === 'N10,N21' && a.capas.some((q) => q.puntos.xyz.includes(125)), `Un bloque se mueve entero, con su atributo y lo anidado, y los demás no (${ch.length} cambios)`);
+  M.aplicarCambios(a, ch, true);
+  ok(foto() === antes && !/bloque del|Symbol/.test(antes) && M.puntoDeDibujo(a, a.capas.flatMap((q) => q.lineas)[5]).i === i, 'Se deshace igual, y cada línea sabe de qué bloque es');
 }
 
 console.log(fallos ? `\n${fallos} comprobación(es) fallida(s).` : '\nTodo correcto.');

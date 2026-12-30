@@ -1,5 +1,33 @@
 # Versiones
 
+## 0.10.3 — 30/12/2026
+
+- Editar: arcos por tres puntos y círculos por centro y radio, horizontales. Se mueven (también por su centro) y se les cambia la cota y el código sin que dejen de serlo; al partirlos o unirlos pasan a ser polilíneas.
+- Los arcos y los círculos, dibujados o leídos de un DXF o un DWG, se exportan a DXF y DWG como tales, y su ficha da el centro y el radio.
+- «Perpendicular» pasa al grupo Modificar: se selecciona la línea y sale de ella. En un arco sale según su radio. El contorno de un polígono también se puede seleccionar, solo para esto.
+
+## 0.10.2 — 30/12/2026
+
+- «Editar» entra en «Seleccionar»: se pulsa un punto o una línea y queda resaltado. Las herramientas de modificar trabajan con lo seleccionado y solo se encienden las que valen.
+- Cada herramienta de dibujar hace un solo dibujo y vuelve a «Seleccionar». Tras modificar, lo cambiado sigue seleccionado. «Cancelar» deja la herramienta.
+- Arrastrar con el ratón solo mueve algo con «Mover» o «Vértices» activados.
+- En el móvil, «Editar» ocupa una franja abajo, con solo lo que se usa en cada momento, y deja ver el dibujo.
+- Un toque con el dedo se reconoce aunque el dedo se mueva un poco.
+
+## 0.10.1 — 30/12/2026
+
+- «Dibujar» pasa a llamarse «Editar», con dos grupos de herramientas: Dibujar y Modificar.
+- Modificar puntos y líneas: mover (con dos clics, arrastrando con el ratón o escribiendo coordenadas), mover, poner y quitar vértices, cambiar número, código y cota, unir, partir, cerrar o abrir y borrar.
+- También se modifican los archivos abiertos, sin tocar el del disco. En un texto de puntos se cambian sus celdas, que se guardan desde la hoja.
+- Deshacer y rehacer valen para todo lo hecho en «Editar».
+- El botón «✎ Editar» de la tabla pasa a llamarse «✎ Editar tabla».
+
+## 0.10.0 — 30/12/2026
+
+- Dibujar: puntos, líneas y polilíneas 3D, con el ratón, con el dedo o escribiendo coordenadas. Toman la cota del punto enganchado o de la superficie.
+- Perpendicular desde una línea: se elige la línea, se marca el arranque (o su distancia a un extremo) y sale hasta donde se indique o con la longitud escrita.
+- Deshacer, rehacer y borrar. El navegador guarda una copia del dibujo hasta que se exporta, y ofrece recuperarla si la página se cerró.
+
 ## 0.9.5 — 29/12/2026
 
 - Exportar a DWG con puntos COGO: cada punto lleva guardado el dibujo de su aspa y su etiqueta, como los de Civil 3D. Así las etiquetas se ven también en programas que no saben crearlas, como OpenCAD Studio. No se guarda en dibujos en pies o pulgadas ni con más de 100.000 puntos.

@@ -5,7 +5,7 @@
 // capa = {
 //   nombre, color ('#rrggbb'), visible,
 //   puntos:    { xyz: Float64Array (3 por punto), attr: [objeto|null] },
-//   lineas:    [{ xyz: Float64Array, cerrada, attr }],
+//   lineas:    [{ xyz: Float64Array, cerrada, attr }],              (bloque: ver Capas; también en polígonos y textos)
 //   poligonos: [{ anillos: [Float64Array], attr }],          (el primero es el exterior)
 //   textos:    [{ x, y, z, texto, altura, rot (grados), attr }],
 //   tin:       { xyz: Float64Array, tri: Uint32Array } | null (superficie triangulada)
@@ -22,21 +22,24 @@ export class Capa {
     this.p = []; this.pa = []; this.hayAttrP = false;
     this.lineas = []; this.poligonos = []; this.textos = [];
     this.tv = []; this.tt = [];
+    this.bloque = 0; this.dentro = null; // lo pone Capas
   }
+  get deBloque() { return this.bloque ? { bloque: this.bloque } : null; }
   punto(x, y, z, attr) {
     this.p.push(x, y, z ?? NaN); this.pa.push(attr || null);
     if (attr) this.hayAttrP = true;
+    if (attr && this.bloque) this.dentro.push([attr, this.bloque]);
   }
-  /** xyz: array plano [x,y,z, x,y,z, …] */
-  linea(xyz, cerrada = false, attr = null) {
-    if (xyz.length >= 6) this.lineas.push({ xyz: Float64Array.from(xyz), cerrada: !!cerrada, attr });
+  /** xyz: array plano [x,y,z, x,y,z, …]; arco: si es un arco o un círculo (ver arcos.js) */
+  linea(xyz, cerrada = false, attr = null, arco = null) {
+    if (xyz.length >= 6) this.lineas.push({ xyz: Float64Array.from(xyz), cerrada: !!cerrada, attr, ...(arco && { arco }), ...this.deBloque });
   }
   poligono(anillos, attr = null) {
     const a = anillos.filter((r) => r.length >= 9).map((r) => Float64Array.from(r));
-    if (a.length) this.poligonos.push({ anillos: a, attr });
+    if (a.length) this.poligonos.push({ anillos: a, attr, ...this.deBloque });
   }
   texto(x, y, z, texto, altura = 0, rot = 0, attr = null) {
-    if (texto !== '' && texto != null) this.textos.push({ x, y, z: z ?? NaN, texto: String(texto), altura: +altura || 0, rot: +rot || 0, attr });
+    if (texto !== '' && texto != null) this.textos.push({ x, y, z: z ?? NaN, texto: String(texto), altura: +altura || 0, rot: +rot || 0, attr, ...this.deBloque });
   }
   /** Añade una malla indexada: xyz plano y triángulos (índices locales a xyz). */
   malla(xyz, tri) {
@@ -59,9 +62,13 @@ export class Capa {
 /** Nombre de capa tal como se guarda: el vacío pasa a «(sin nombre)». */
 export const nombreCapa = (n) => (n === '' || n == null ? '(sin nombre)' : String(n));
 
-/** Conjunto de capas por nombre, con colores asignados en orden de aparición. */
+/**
+ * Conjunto de capas por nombre, con colores asignados en orden de aparición.
+ * bloque: número (desde 1) de la inserción de bloque a la que pertenece lo que se añada, o 0. Queda en las líneas, polígonos y
+ * textos ({ bloque }) y, de los puntos de dentro, en `dentro`: [[attr, número]].
+ */
 export class Capas {
-  constructor(colorDe = null) { this.mapa = new Map(); this.colorDe = colorDe; }
+  constructor(colorDe = null) { this.mapa = new Map(); this.colorDe = colorDe; this.bloque = 0; this.dentro = []; }
   de(nombre) {
     nombre = nombreCapa(nombre);
     let c = this.mapa.get(nombre);
@@ -70,6 +77,7 @@ export class Capas {
       c = new Capa(nombre, color);
       this.mapa.set(nombre, c);
     }
+    c.bloque = this.bloque; c.dentro = this.dentro;
     return c;
   }
   cerrar() { return [...this.mapa.values()].filter((c) => !c.vacia).map((c) => c.cerrar()); }
@@ -98,7 +106,7 @@ export function transformarCapa(capa, f, escala) {
   return {
     ...capa,
     puntos: { xyz: t(capa.puntos.xyz), attr: capa.puntos.attr },
-    lineas: capa.lineas.map((l) => ({ ...l, xyz: t(l.xyz) })),
+    lineas: capa.lineas.map((l) => ({ ...l, xyz: t(l.xyz), arco: undefined })) /* en otro sistema deja de ser un arco exacto */,
     poligonos: capa.poligonos.map((p) => ({ ...p, anillos: p.anillos.map(t) })),
     textos: capa.textos.map((x) => { const r = f(x.x, x.y); return { ...x, x: r[0], y: r[1], altura: x.altura * escala }; }),
     tin: capa.tin ? { xyz: t(capa.tin.xyz), tri: capa.tin.tri } : null,

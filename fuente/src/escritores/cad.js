@@ -109,6 +109,7 @@ export function prepararCad(capas, op, { nombreCapa, max }) {
 /**
  * Recorre los elementos de las capas y llama a `sal` con cada uno (P: lo que da prepararCad):
  * punto(capa, x, y, z, attr), bloque(capa, x, y, z, { NUMERO, COTA, CODIGO }) si op.bloques,
+ * arco(capa, { cx, cy, r, a0, a1 }, z, esCirculo) con los arcos y los círculos (ver nucleo/arcos.js),
  * polilinea(capa, xyz, cerrada, tresD, sinZ: cota de los vértices que no la tienen), texto(capa, x, y, z, altura, giro, texto),
  * cara(capa, [p0, p1, p2]). Las cotas desconocidas llegan como NaN y los puntos sin X o Y no se escriben.
  * Devuelve { cuenta por tipos, avisos }.
@@ -143,7 +144,9 @@ export function recorrerCad(capas, P, op, sal) {
       if (op.cotas && cota !== '') sal.texto(P.capaTexto.COTAS, x + d, y - h / 2, z, h, 0, cota);
       if (op.codigos && co !== '') sal.texto(P.capaTexto.CODIGOS, x + d, y - d - h, z, h, 0, co);
     }
-    for (const l of c.lineas) polilinea(capa, l.xyz, l.cerrada);
+    for (const l of c.lineas) {
+      if (l.arco) { sal.arco(P.capaLinea(l.xyz, capa), l.arco, l.xyz[2], l.cerrada); cuenta.lineas++; } else polilinea(capa, l.xyz, l.cerrada);
+    }
     for (const p of c.poligonos) for (const r of p.anillos) {
       const m = r.length;
       const cerrado = m >= 6 && r[0] === r[m - 3] && r[1] === r[m - 2];

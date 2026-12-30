@@ -46,7 +46,7 @@ export class Tabla {
     this.raiz = raiz; this.elegir = elegir;
     this.fuentes = []; this.archivo = false; this.tipo = 'punto'; this.filas = []; this.cols = []; this.marcada = -1; this.offs = [0];
     raiz.innerHTML = '<div class="tabla-asa" title="Arrastra para cambiar la altura de la tabla"></div>'
-      + '<div class="tabla-cab"><span class="tabla-titulo"></span><span class="pestanas"></span><button class="tabla-editar" hidden>✎ Editar</button><button class="mini tabla-min" title="Minimizar la tabla">▁</button></div>'
+      + '<div class="tabla-cab"><span class="tabla-titulo"></span><span class="pestanas"></span><button class="tabla-editar" hidden>✎ Editar tabla</button><button class="mini tabla-min" title="Minimizar la tabla">▁</button></div>'
       + '<div class="tabla-cuerpo"><table><thead></thead><tbody></tbody></table></div>';
     this.cuerpo = raiz.querySelector('.tabla-cuerpo');
     this.bEditar = raiz.querySelector('.tabla-editar');

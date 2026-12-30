@@ -4,7 +4,7 @@
 //! en `salida()`. El dibujo es binario, con los números en little-endian; `texto` es u32 longitud + UTF-8:
 //!
 //! ```text
-//! u32 versión (4), u8 unidades (INSUNITS: 6 metros), f64 altura de texto, 4 × f64 extensión (xmín, ymín, xmáx, ymáx)
+//! u32 versión (5), u8 unidades (INSUNITS: 6 metros), f64 altura de texto, 4 × f64 extensión (xmín, ymín, xmáx, ymáx)
 //! u32 capas (la 0 no va: es siempre la primera), capas × { texto nombre, u8 color ACI (0: el RGB), u8 r, u8 g, u8 b }
 //! u8 bloque PUNTO, [f64 brazo, f64 x de los textos, 3 × { f64 y, u8 visible }]         (número, cota y código)
 //! u8 puntos COGO, [texto nombre, f64 altura, f64 aspa, f64 desfase en X, f64 hueco, 3 × u8 visible, u8 dibujo]
@@ -16,11 +16,14 @@
 //!   4 bloque:    3 × f64, texto número, texto cota, texto código
 //!   5 cara:      9 × f64
 //!   6 COGO:      u32 número, 3 × f64 (cota NaN: sin cota), texto descripción, texto nombre
+//!   7 círculo:   3 × f64 centro, f64 radio
+//!   8 arco:      3 × f64 centro, f64 radio, f64 inicio, f64 fin (radianes, en sentido antihorario)
 //! ```
 use acadrust::classes::aec::civil::create::{add_cogo_points, NO_ELEVATION};
 use acadrust::classes::aec::civil::set_cogo_point_names;
 use acadrust::entities::{
-    AttributeDefinition, AttributeEntity, Block, BlockEnd, EntityType, Face3D, Insert, Line, LwPolyline, Point, Polyline3D, Text,
+    Arc, AttributeDefinition, AttributeEntity, Block, BlockEnd, Circle, EntityType, Face3D, Insert, Line, LwPolyline, Point, Polyline3D,
+    Text,
 };
 use acadrust::tables::{BlockRecord, Layer};
 use acadrust::types::{Color, DxfVersion, Handle, Vector2, Vector3};
@@ -124,7 +127,7 @@ fn crear_bloque(d: &mut CadDocument, brazo: f64, m: &Marca, altura: f64) -> R<()
 
 fn dibujo(datos: &[u8]) -> R<Vec<u8>> {
     let mut l = Lector { b: datos, i: 0 };
-    if l.u32()? != 4 {
+    if l.u32()? != 5 {
         return Err("Versión del dibujo desconocida".into());
     }
     let mut d = CadDocument::with_version(DxfVersion::AC1032);
@@ -236,6 +239,8 @@ fn dibujo(datos: &[u8]) -> R<Vec<u8>> {
                 nombres.push(nombre);
                 continue;
             }
+            7 => EntityType::Circle(Circle::from_center_radius(l.v3()?, l.f64()?)),
+            8 => EntityType::Arc(Arc::from_center_radius_angles(l.v3()?, l.f64()?, l.f64()?, l.f64()?)),
             _ => return Err("Elemento desconocido".into()),
         };
         poner(&mut d, e, c)?;

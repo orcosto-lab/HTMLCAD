@@ -41,6 +41,7 @@ export function quitarDibujos(capas) {
 export function prepararCapas(archivos, filtro, destino, supuesto, { enMetros = false, sinDibujos = false } = {}) {
   const capas = [], avisos = [];
   const unidades = new Set(); // 0: grados
+  let conArcos = false;
   for (const a of archivos) {
     let elegidas = a.capas.filter((c) => filtro(c, a));
     if (!elegidas.length) continue;
@@ -62,8 +63,10 @@ export function prepararCapas(archivos, filtro, destino, supuesto, { enMetros = 
     if (!f || iguales(origen, destino)) { capas.push(...elegidas); continue; }
     // la altura de los textos va en las unidades de las coordenadas
     const escala = metrosAUnidades(destino, 1) / metrosAUnidades(origen, 1);
+    if (elegidas.some((c) => c.lineas.some((l) => l.arco))) conArcos = true;
     for (const c of elegidas) capas.push(transformarCapa(c, f, escala));
   }
+  if (conArcos) avisos.push('Al pasar a otro sistema de coordenadas, los arcos y los círculos salen como polilíneas.');
   if (unidades.size > 1) {
     avisos.push(unidades.has(0) ? 'Hay archivos en grados y otros en metros: elige un sistema de destino para juntarlos.'
       : `Hay archivos con unidades distintas (${[...unidades].map(nombreUnidades).join(', ')}): se juntan sin convertirlas.`);

@@ -99,17 +99,24 @@ dialog .ayuda dd{margin:0}
 .previa tr.cab td{color:var(--suave);font-style:italic}
 
 /* ---------- medir ---------- */
-#lienzo.midiendo canvas{cursor:crosshair}
-#medida{flex:1;overflow:auto;font-size:13px;padding:6px 8px}
+#lienzo.marcando canvas{cursor:crosshair}
+#medida,#dibujar{flex:1;overflow:auto;font-size:13px;padding:6px 8px}
 .med-cab{display:flex;align-items:center;gap:4px}
-#medModos{display:flex;flex-wrap:wrap;gap:2px;flex:1}
-#medModos button{padding:3px 8px}
+#medModos,.dib-grupo>div{display:flex;flex-wrap:wrap;gap:2px;flex:1}
+#medModos button,#dibModos button{padding:3px 8px}
+#dibModos{flex:1}#dibSalir{align-self:flex-start}.dib-grupo+.dib-grupo{margin-top:6px}.dib-grupo b{display:block;font-size:11.5px;color:var(--suave);font-weight:600;margin-bottom:2px}
 .med-opc{display:flex;align-items:center;gap:6px;margin:4px 0}
 #medRes table{border-collapse:collapse;width:100%;margin:4px 0}
 #medRes th{text-align:left;color:var(--suave);font-weight:500;padding:2px 8px 2px 0}
 #medRes td{font-family:var(--mono);font-size:12px;text-align:right;white-space:pre;vertical-align:top}
 #medUnid{margin-left:auto;font-size:12px}
-#medida .nota{color:var(--suave);font-size:11.5px}
+#medida .nota,#dibujar .nota{color:var(--suave);font-size:11.5px}
+.med-opc{flex-wrap:wrap}
+#dibGuia{display:flex;align-items:center;gap:6px;margin:6px 0;padding:5px 7px;background:var(--acento2);border-radius:5px}#dibPaso{flex:1}#dibCancelar{background:var(--panel);border-color:var(--linea)}
+#dibujar .med-opc label:not(.chk){display:flex;align-items:center;gap:5px}
+#dibNumF{margin-left:auto}#dibNum{width:6em}#dibCodF label{flex:1}#dibCod{flex:1;min-width:0}
+.dib-coord label{display:flex;align-items:center;gap:6px;margin:4px 0}
+.dib-coord input{margin-left:auto;width:11em}
 .mini.activo{background:var(--acento2);border-color:var(--acento)}
 
 /* ---------- hoja de edición (NoteCAD) ---------- */
@@ -196,8 +203,8 @@ input.oculto{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;overflow
 body.sin-panel #panel{display:none}
 .panel-titulo{display:flex;align-items:center;gap:6px}
 #panelTitulo{flex:1}
-#panel.midiendo #capas{display:none}
-#ordenArch{display:flex;align-items:center;gap:2px;font-weight:400}#ordenArch[hidden],#panel.midiendo #ordenArch{display:none}
+#panel.ocupado #capas{display:none}
+#ordenArch{display:flex;align-items:center;gap:2px;font-weight:400}#ordenArch[hidden],#panel.ocupado #ordenArch{display:none}
 #ordenPor{font-size:12px;padding:1px 2px;max-width:96px}#ordenSentido{width:24px;padding:1px 0}
 .config-cab{display:flex;align-items:center;justify-content:space-between;font-weight:600;padding:4px 0 2px;position:sticky;top:-6px;background:var(--panel)}
 #barra .corto{display:none}
@@ -213,12 +220,26 @@ body.sin-panel #panel{display:none}
   #barra button,#barra label.boton{padding:4px 7px}
   .marca{display:none}
   #panel{position:absolute;left:0;top:0;bottom:0;z-index:20;width:min(290px,85vw);box-shadow:4px 0 18px rgba(0,0,0,.18)}
-  #medida .nota{display:none}
+  #medida .nota,#dibujar .nota{display:none}
   #ficha{width:min(320px,calc(100% - 20px));top:auto;bottom:10px;max-height:calc(50% - 30px)}
   #tabla{height:33vh}
   #hoja{height:40vh}
   #config{width:min(420px,calc(100vw - 16px));min-width:0}
   #config .fila input[type=range]{width:100%}
+}
+/* Editar en el móvil: solo lo que se usa en cada momento; con la pantalla en vertical, en una franja abajo */
+@media (max-width:820px),(max-height:520px){
+  #panel.dibujar{width:auto;max-width:240px}
+  #panel.dibujar .panel-titulo,#dibujar .dib-grupo b,#dibujar:not(.elegido) .dib-grupo+.dib-grupo,#dibujar .dib-grupo+.dib-grupo button:disabled{display:none}
+  #dibujar.usando .med-cab,#dibujar.usando:not(.medias) #dibHist{display:none}
+  #dibujar{padding:5px 8px}#dibujar button{min-height:36px;padding:5px 9px;font-size:14px}#dibujar input{font-size:16px}
+  #dibujar.elegido:not(.usando) #dibGuia{display:none}
+  #dibGuia{margin:4px 0}#dibujar .med-opc{margin:3px 0}
+}
+@media (max-width:600px) and (min-height:521px){
+  #panel.dibujar{top:auto;right:0;max-width:none;max-height:50%;border-right:0;border-top:1px solid var(--linea);box-shadow:0 -4px 18px rgba(0,0,0,.18)}
+  body:has(#panel.dibujar) #aviso{top:70px;bottom:auto}
+  .dib-coord{display:flex;gap:6px}.dib-coord label{flex:1 1 0;min-width:0;gap:4px;margin:2px 0}.dib-coord #dibZF{flex-grow:.8}.dib-coord input{width:100%;min-width:0;margin:0}
 }
 @media (max-width:600px){
   #barra{flex-wrap:wrap;overflow-x:visible}
