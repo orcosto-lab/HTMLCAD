@@ -202,6 +202,9 @@ const iguales = (a, b, tol = 1e-6) => a.length === b.length && a.every((v, i) =>
     await page.locator('dialog[open] input[value="dxf"], dialog[open] option[value="dxf"]').first().evaluate((q) => { if (q.tagName === 'OPTION') { q.parentElement.value = 'dxf'; q.parentElement.dispatchEvent(new Event('change', { bubbles: true })); } else q.click(); });
     await Promise.all([page.waitForEvent('download'), page.click('dialog[open] .principal')]);
     await page.waitForFunction(() => !document.querySelector('dialog'));
+    ok(!(await marca('R12')) && await marca('Dibujo') && /«Dibujo» queda sin guardar.*números de los puntos.*«Puntos como bloque» lleva los de los puntos/.test(await aviso()), 'Sin los números de los puntos, el DXF modificado queda guardado y el dibujo no');
+    await page.click('#bExportar'); await page.waitForSelector('dialog[open] #exBlq'); await page.selectOption('dialog[open] #exFmt', 'dxf'); await page.check('#exBlq');
+    await Promise.all([page.waitForEvent('download'), page.click('dialog[open] .principal')]); await page.waitForFunction(() => !document.querySelector('dialog'));
     ok(!(await marca('R12')) && !(await marca('Dibujo')), 'Exportar todas las capas deja guardado lo modificado');
     // el texto de puntos: se cambian sus celdas
     const csv = () => H(() => { const x = window.__htmlcad.E.archivos.find((q) => /\.csv$/.test(q.a.nombre)); return { doc: x.doc && x.doc.filas.slice(0, 3).map((f) => f.join()), n: x.doc?.filas.length, sucio: x.doc?.sucio, p: [...x.a.capas[0].puntos.xyz.slice(0, 3)], at: x.a.capas[0].puntos.attr[0], capas: x.a.capas.length }; });
@@ -296,23 +299,26 @@ const iguales = (a, b, tol = 1e-6) => a.length === b.length && a.every((v, i) =>
     const ent = (...l) => l.map(([k, v]) => `${k}\n${v}`).join('\n') + '\n';
     const at = (x, t, tag) => [[0, 'ATTRIB'], [8, 'PTS'], [10, x + 1], [20, 1], [30, 7], [40, 0.5], [1, t], [2, tag]];
     const bloque = path.join(dir, 'bloques.dxf');
-    fs.writeFileSync(bloque, ent([0, 'SECTION'], [2, 'BLOCKS'], [0, 'BLOCK'], [8, '0'], [2, 'PUNTO'], [70, 2], [10, 0], [20, 0], [30, 0], [0, 'LINE'], [8, '0'], [10, -1], [20, 0], [30, 0], [11, 1], [21, 0], [31, 0], [0, 'ENDBLK'], [0, 'ENDSEC'], [0, 'SECTION'], [2, 'ENTITIES'],
+    fs.writeFileSync(bloque, ent([0, 'SECTION'], [2, 'BLOCKS'], [0, 'BLOCK'], [8, '0'], [2, 'PUNTO'], [70, 2], [10, 0], [20, 0], [30, 0], [0, 'LINE'], [8, '0'], [10, -1], [20, 0], [30, 0], [11, 1], [21, 0], [31, 0], [0, '3DFACE'], [8, '0'], [10, 0], [20, 0], [30, 0], [11, 0.2], [21, 0], [31, 0], [12, 0.2], [22, 0.2], [32, 0], [13, 0.2], [23, 0.2], [33, 0], [0, 'ENDBLK'], [0, 'ENDSEC'], [0, 'SECTION'], [2, 'ENTITIES'],
       ...[100, 110].flatMap((x) => [[0, 'INSERT'], [8, 'PTS'], [66, 1], [2, 'PUNTO'], [10, x], [20, 0], [30, 7], ...at(x, String(x), 'NUMERO'), ...at(x, '7.00', 'COTA'), [0, 'SEQEND']]), [0, 'ENDSEC'], [0, 'EOF']));
     await page.setInputFiles('#entrada', bloque);
     await page.waitForFunction(() => window.__htmlcad.E.archivos.length === 1);
-    const blo = () => H(() => { const c = window.__htmlcad.E.archivos[0].a.capas.find((q) => q.nombre === 'PTS'); return { p: [...c.puntos.xyz], at: c.puntos.attr.map((q) => q.NUMERO), l: c.lineas.map((l) => [...l.xyz]), t: c.textos.map((t) => [t.texto, t.x]) }; });
+    const blo = () => H(() => { const c = window.__htmlcad.E.archivos[0].a.capas.find((q) => q.nombre === 'PTS'); return { p: [...c.puntos.xyz], at: c.puntos.attr.map((q) => q.NUMERO), l: c.lineas.map((l) => [...l.xyz]), t: c.textos.map((t) => [t.texto, t.x]), cara: c.tin && [...c.tin.xyz].filter((_, i) => i % 9 < 3) }; });
     await usar('mover', 100, 0); await escribir({ dibN: '3', dibZ: '8' }); await page.click('#dibAñadir'); await page.waitForTimeout(100);
     let b = await blo();
-    ok(iguales(b.p, [100, 3, 8, 110, 0, 7]) && iguales(b.l[0], [99, 3, 8, 101, 3, 8]) && iguales(b.l[1], [109, 0, 7, 111, 0, 7]) && b.t[1][0] === '8.00' && b.t[3][0] === '7.00' && /Bloque «PUNTO»/.test(await aviso()), 'Un bloque se mueve entero y su texto de cota se pone al día');
+    ok(iguales(b.p, [100, 3, 8, 110, 0, 7]) && iguales(b.l[0], [99, 3, 8, 101, 3, 8]) && iguales(b.l[1], [109, 0, 7, 111, 0, 7]) && b.t[1][0] === '8.00' && b.t[3][0] === '7.00' && iguales(b.cara, [100, 3, 8, 110, 0, 7]) && /Bloque «PUNTO»/.test(await aviso()), 'Un bloque se mueve entero, con sus caras 3D, y su texto de cota se pone al día');
     await pausa(); await H(() => window.__htmlcad.visor.ajustar()); await modo('mover'); await arrastrar([100, 3], [100.93, 3]); // cerca de un brazo de su propio símbolo
     b = await blo(); ok(b.p[2] === 8 && b.p[0] !== 101 && cerca(b.p[0], 100.93, 0.1), 'No se engancha a su propio símbolo');
     await clic(109.3, 0); // el símbolo, no el punto
     ok((await elegido())?.t === 'p' && /Vértices/.test(await activas()), 'Pulsar el símbolo selecciona su bloque, y las herramientas de líneas valen para la suya');
     await modo('vert'); ok((await elegido())?.t === 'l', 'Con ellas se cambia suelta'); await page.click('#dibCancelar');
     ok((await elegido())?.t === 'p', 'Al dejarlas vuelve a estar seleccionado el bloque entero'); await page.click('#bDibujar'); await page.click('#bDibujar'); await usar('borrar', 109.3, 0);
-    b = await blo(); ok(b.p.length === 3 && b.l.length === 1 && b.t.length === 2, 'Borrar pulsando su símbolo lo quita entero');
+    b = await blo(); ok(b.p.length === 3 && b.l.length === 1 && b.t.length === 2 && b.cara.length === 3, 'Borrar pulsando su símbolo lo quita entero');
     await page.click('#dibDeshacer'); await page.click('#dibDeshacer'); await page.click('#dibDeshacer');
     b = await blo(); ok(iguales(b.p, [100, 0, 7, 110, 0, 7]) && b.l.length === 2 && b.t.length === 4, 'Y deshacer lo devuelve');
+    // una cota mal escrita no se toma por «sin cota» al arrastrar
+    await usar('mover', 100, 0); await escribir({ dibZ: '650m' }); await arrastrar([100, 0], [104, 2]); await page.waitForTimeout(100);
+    ok(iguales((await blo()).p.slice(0, 3), [100, 0, 7]) && /La cota no es un número/.test(await aviso()) && await en() === 'mover', 'Arrastrar con una cota mal escrita se rechaza, y el punto se queda como estaba'); await page.click('#dibCancelar');
     // arrastre interrumpido: se suelta el izquierdo con el derecho aún pulsado
     await usar('mover', 100, 0); const q0 = await px(100, 0), q1 = await px(103, 2);
     await page.mouse.move(...q0); await page.mouse.down(); await page.mouse.move(...q1, { steps: 4 }); await page.mouse.down({ button: 'right' }); await page.mouse.up(); await page.mouse.move(q1[0] + 40, q1[1]); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(80);
@@ -320,6 +326,18 @@ const iguales = (a, b, tol = 1e-6) => a.length === b.length && a.every((v, i) =>
     // número escrito a mano
     await modo('punto'); await escribir({ dibNum: '500' }); await usar('datos', 110, 0); ok(await page.inputValue('#dibNum') === '110', 'Datos enseña el número del bloque'); await modo('punto');
     ok(await page.inputValue('#dibNum') === '500', 'El número escrito para dibujar se conserva al cambiar de herramienta');
+    // un archivo que se abre con «Editar» abierto cuenta para el número que toca
+    fs.writeFileSync(path.join(dir, 'mas.csv'), 'P,E,N,Z,D\n300,104,-9,1,ARQ\n'); await escribir({ dibNum: '' });
+    await page.setInputFiles('#entrada', path.join(dir, 'mas.csv')); await page.waitForSelector('dialog[open] #ipOk'); await page.click('dialog[open] #ipOk'); await page.waitForFunction(() => window.__htmlcad.E.archivos.length === 2);
+    ok(await page.inputValue('#dibNum') === '301', 'Con «Editar» abierto, el número siguiente cuenta con el archivo que se acaba de abrir');
+    // y si se abre con un punto en «Datos», su número no cambia
+    fs.writeFileSync(path.join(dir, 'mas2.csv'), 'P,E,N,Z,D\n400,106,-9,1,ARQ\n'); await H(() => window.__htmlcad.visor.ajustarRect(98 - window.__htmlcad.visor.origen[0], -15 - window.__htmlcad.visor.origen[1], 110 - window.__htmlcad.visor.origen[0], -4 - window.__htmlcad.visor.origen[1]));
+    await usar('datos', 104, -9); const nd = await page.inputValue('#dibNum');
+    await page.setInputFiles('#entrada', path.join(dir, 'mas2.csv')); await page.waitForSelector('dialog[open] #ipOk'); await page.click('dialog[open] #ipOk'); await page.waitForFunction(() => window.__htmlcad.E.archivos.length === 3);
+    const nd2 = await page.inputValue('#dibNum'); await page.click('#dibCancelar'); await modo('punto');
+    ok(nd === '300' && nd2 === '300' && await page.inputValue('#dibNum') === '401', `Abrir un archivo con «Datos» abierto no cambia el número del punto, y al soltarlo se propone el que toca (${nd}, ${nd2})`); await page.click('#dibCancelar');
+    await H(() => [...document.querySelectorAll('#capas .archivo')].find((q) => /mas2\.csv/.test(q.textContent)).querySelector('[data-acc="quitar"]').click()); await page.waitForFunction(() => window.__htmlcad.E.archivos.length === 2);
+    await H(() => { const x = window.__htmlcad.E.archivos[1]; [...document.querySelectorAll('#capas .archivo')].find((q) => /mas\.csv/.test(q.textContent)).querySelector('[data-acc="quitar"]').click(); return x.id; }); await page.waitForFunction(() => window.__htmlcad.E.archivos.length === 1);
     // un texto sin columna de cota: se mueve enganchado a algo con cota
     fs.writeFileSync(path.join(dir, 'sincota.csv'), 'P,E,N\n1,104,-4\n2,106,-4\n');
     await page.setInputFiles('#entrada', path.join(dir, 'sincota.csv')); await page.waitForSelector('dialog[open] #ipOk'); await page.click('dialog[open] #ipOk');

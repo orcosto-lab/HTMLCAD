@@ -159,6 +159,10 @@ const cerca = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
     await page.click('#bExportar'); await page.waitForSelector('dialog[open]');
     await foto('d5-exportar');
     await page.locator('dialog[open] input[value="dxf"], dialog[open] option[value="dxf"]').first().evaluate((e) => { if (e.tagName === 'OPTION') { e.parentElement.value = 'dxf'; e.parentElement.dispatchEvent(new Event('change', { bubbles: true })); } else e.click(); });
+    await page.uncheck('#exNum'); await page.uncheck('#exBlq');
+    await Promise.all([page.waitForEvent('download'), page.click('dialog[open] .principal')]); await page.waitForFunction(() => window.__htmlcad.ultimaExportacion);
+    ok((await dib()).sucio && /queda sin guardar: en este archivo no van los números de los puntos/.test(await page.textContent('#aviso')) && await H(() => Object.keys(localStorage).filter((k) => k.startsWith('htmlcad.dibujo.')).length) === 1, 'Un DXF sin los números de los puntos no lo da por guardado, lo dice y conserva la copia');
+    await page.click('#bExportar'); await page.waitForSelector('dialog[open] #exNum'); await page.selectOption('dialog[open] #exFmt', 'dxf'); await page.check('#exNum');
     const [bajada] = await Promise.all([page.waitForEvent('download'), page.click('dialog[open] .principal')]);
     const f = path.join(dir, 'salida.dxf'); await bajada.saveAs(f);
     const dxf = fs.readFileSync(f, 'latin1');
@@ -181,6 +185,12 @@ const cerca = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
     for (const [x, y] of [[440100, 4470190], [440102, 4470190], [440102, 4470192]]) { await escribir({ dibE: x, dibN: y, dibZ: '1' }); await page.click('#dibAñadir'); }
     await page.focus('#dibCerrarL'); await page.keyboard.press('Enter');
     ok((await dib()).el[6]?.cerrada === true, 'Intro sobre «Cerrar línea» la cierra');
+    // el último vértice marcado sobre el primero no se repite; con dos distintos no se cierra
+    const cuadro = async (l) => { await modo('poli'); for (const [x, y] of l) { await escribir({ dibE: x, dibN: y, dibZ: '1' }); await page.click('#dibAñadir'); } await page.click('#dibCerrarL'); };
+    await cuadro([[440100, 4470190], [440102, 4470190], [440100, 4470190]]);
+    ok((await dib()).el.length === 7 && /3 vértices distintos/.test(await page.textContent('#aviso')) && await en() === 'poli', 'Con dos vértices distintos no se cierra, y se puede seguir');
+    await escribir({ dibE: 440102, dibN: 4470193, dibZ: '1' }); await page.click('#dibAñadir'); await escribir({ dibE: 440100, dibN: 4470190, dibZ: '1' }); await page.click('#dibAñadir'); await page.click('#dibCerrarL');
+    ok((await dib()).el[7]?.cerrada && (await dib()).el[7].xyz.length === 12, '«Cerrar línea» no repite el primer vértice si ya se marcó al final'); await page.click('#dibDeshacer');
     // la cota escrita para otra cosa no pasa a la perpendicular
     await clic(440102, 4470182); await modo('perp'); await escribir({ dibDist: '4' }); await page.press('#dibDist', 'Enter');
     ok(await page.inputValue('#dibZ') === '', 'Al marcar el arranque se vacía la cota escrita antes');
@@ -243,6 +253,12 @@ const cerca = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
     await page.click('#dibCerrarL');
     d = await dib();
     ok(d.el[d.el.length - 1].cerrada && d.el[d.el.length - 1].xyz.length === 9, '«Cerrar línea» une el último vértice con el primero');
+    // un arco y una línea que acaban en el mismo punto, con la vista en otro huso que el dibujo: se unen por ahí
+    const poner = async (m, l) => { await modo(m); for (const [x, y] of l) { await escribir({ dibE: x, dibN: y, dibZ: '1' }); await page.click('#dibAñadir'); } };
+    await poner('arco', [[-64950, 4500200], [-64960, 4500210], [-64970, 4500200]]); await poner('linea', [[-64970, 4500200], [-64970, 4500180]]);
+    await H(() => { const v = window.__htmlcad.visor, [ox, oy] = v.origen; v.ajustarRect(-64975 - ox, 4500175 - oy, -64945 - ox, 4500215 - oy); }); await page.waitForTimeout(100);
+    await clic(-64960, 4500210); await modo('unir'); await clic(-64970, 4500185); d = await dib(); const uu = d.el[d.el.length - 1];
+    ok(/^Líneas unidas\. El arco/.test(await page.textContent('#aviso')) && !uu.arco && Math.abs(uu.xyz[0] - uu.xyz[uu.xyz.length - 3]) < 40, 'Con la vista en otro huso, un arco se une por el extremo que toca');
     ok(errores.length === 0, 'Sin errores en la consola' + (errores.length ? ': ' + errores.join(' | ') : ''));
   } catch (e) { console.error(e); await foto('d-error'); if (errores.length) console.error(errores); fallos++; }
   await ctx.close();

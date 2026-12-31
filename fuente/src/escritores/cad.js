@@ -1,5 +1,6 @@
 // Lo común a los escritores de CAD (DXF y DWG): nombres de capa, una capa por código, medidas del bloque PUNTO y el
 // recorrido de los elementos. Cada escritor da solo cómo se escribe cada elemento en su formato.
+import { esVuelta } from '../nucleo/arcos.js';
 import { codigoDe, numeroDe } from './comun.js';
 
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -145,7 +146,7 @@ export function recorrerCad(capas, P, op, sal) {
       if (op.codigos && co !== '') sal.texto(P.capaTexto.CODIGOS, x + d, y - d - h, z, h, 0, co);
     }
     for (const l of c.lineas) {
-      if (l.arco) { sal.arco(P.capaLinea(l.xyz, capa), l.arco, l.xyz[2], l.cerrada); cuenta.lineas++; } else polilinea(capa, l.xyz, l.cerrada);
+      if (l.arco) { sal.arco(P.capaLinea(l.xyz, capa), l.arco, l.xyz[2], l.cerrada || esVuelta(l.arco)); cuenta.lineas++; } else polilinea(capa, l.xyz, l.cerrada);
     }
     for (const p of c.poligonos) for (const r of p.anillos) {
       const m = r.length;

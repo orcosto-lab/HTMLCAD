@@ -8,9 +8,9 @@ import * as M from '../nucleo/modificar.js';
 import { fmt } from '../nucleo/texto.js';
 import { $, avisar } from '../ui/comun.js';
 import { E, clave, deClave } from './estado.js';
-import { aVista, deVista, visor } from './vista.js';
+import { aVista, deVista, visor, xyzEnVista } from './vista.js';
 import { leer, sustituir } from './cambios.js';
-import { enseñarCapa, lineaEn, ponerNumero, recolocar, trazo } from './dibujo.js';
+import { enseñarCapa, leerCuadro, lineaEn, ponerNumero, recolocar, trazo } from './dibujo.js';
 import { alDia } from './edicion.js';
 import { toque } from './seleccion.js';
 
@@ -31,9 +31,7 @@ async function cambiar(sel, lista) {
 function enVista(ref) {
   const el = leer(ref), f = aVista(ref.ent);
   if (el.t === 'p') { if (f) [el.x, el.y] = f(el.x, el.y); return el; }
-  const xyz = Float64Array.from(el.xyz);
-  if (f) for (let i = 0; i < xyz.length; i += 3) [xyz[i], xyz[i + 1]] = f(xyz[i], xyz[i + 1]);
-  return { ...el, xyz, ...(el.arco && { centro: f ? f(el.arco.cx, el.arco.cy) : [el.arco.cx, el.arco.cy] }) };
+  return { ...el, xyz: xyzEnVista(ref.ent, el.xyz), ...(el.arco && { centro: f ? f(el.arco.cx, el.arco.cy) : [el.arco.cx, el.arco.cy] }) };
 }
 /** Punto o línea que se puede modificar bajo el píxel; si no hay, dice por qué: aviso 'siempre', 'algo' (solo si hay otra cosa) o 'nunca'. */
 function elegir(px, py, tipos, aviso) {
@@ -44,9 +42,8 @@ function elegir(px, py, tipos, aviso) {
   if (!h) {
     // el contorno de un polígono y las líneas medidas se seleccionan, pero solo para sacar perpendiculares; el relleno es como el vacío
     if (tipos.includes('punto')) {
-      const l = lineaEn(px, py), o = visor.origen, P = l && visor.matrizPantalla(), q = l && pieEnLinea(l.xyz, l.cerrada, l.x, l.y);
-      const s = q && P(q.x - o[0], q.y - o[1], isFinite(q.z) ? q.z - o[2] : 0);
-      if (s && Math.hypot(s[0] - px, s[1] - py) <= tol) return { ref: l.ref, el: { t: 'l', xyz: Float64Array.from(l.xyz), cerrada: l.cerrada }, x: l.x, y: l.y, z: q.z, soloPerp: true };
+      const l = lineaEn(px, py), q = l && pieEnLinea(l.xyz, l.cerrada, l.x, l.y), s = q && visor.pantallaAbs()([q.x, q.y, q.z]);
+      if (s && Math.hypot(s[0] - px, s[1] - py) <= tol) return { ref: l.ref, el: { t: 'l', xyz: l.xyz, cerrada: l.cerrada }, x: l.x, y: l.y, z: q.z, soloPerp: true };
     }
     const otro = aviso !== 'nunca' && visor.identificar(px, py, tol, { tipos: ['punto', 'linea', 'texto'] });
     if (otro || aviso === 'siempre') avisar(motivo(otro, tipos), '', 6000);
@@ -70,9 +67,7 @@ function elegir(px, py, tipos, aviso) {
 /** Vértices [x, y, …] del dibujo de un punto (el aspa, su bloque), en la vista. */
 function propios({ ent, ci, tipo, i }) {
   if (tipo !== 'punto') return [];
-  const v = M.verticesDelDibujo(ent.a, ent.a.capas[ci].puntos.attr?.[i]), f = aVista(ent);
-  if (f) for (let k = 0; k < v.length; k += 2) [v[k], v[k + 1]] = f(v[k], v[k + 1]);
-  return v;
+  return xyzEnVista(ent, M.verticesDelDibujo(ent.a, ent.a.capas[ci].puntos.attr?.[i]), 2);
 }
 function motivo(h, tipos) {
   const ent = h && deClave(h.clave).ent;
@@ -132,11 +127,11 @@ async function quitarVertice(sel, k) {
   if (!l) { avisar(`La línea tiene que conservar ${sel.el.cerrada ? 3 : 2} vértices. Para quitarla entera, usa «Borrar».`, 'error', 6000); return; }
   if (await cambiarLinea(sel, l)) hecho('Vértice quitado.');
 }
-async function partir(sel, { k, tramo, p }) {
-  const { ref } = sel;
+async function partir(sel, { k, tramo, p, sitio }) {
+  const { ref } = sel, a = deVista(ref.ent);
   let l = leer(ref);
-  if (k === undefined) { k = tramo + 1; l = M.insertarVertice(l, k, deVista(ref.ent)(p)); }
-  const r = M.partir(l, k);
+  if (k === undefined && !l.arco) { k = tramo + 1; l = M.insertarVertice(l, k, a(p)); }
+  const r = l.arco ? M.partirArco(l, ...a(sitio)) : M.partir(l, k);
   if (!r) { avisar('Ahí la línea ya acaba: marca un sitio entre sus extremos.', '', 5000); return; }
   if (!await cambiar(sel, [{ ref, por: r }])) return;
   if (sel.el.arco) hecho(`${nombreLinea(sel.el)} partido: lo que queda ${r.length > 1 ? 'son polilíneas' : 'es una polilínea'}.`);
@@ -147,7 +142,7 @@ async function unir(a, b) {
   if (ent !== b.ref.ent) return mal('Solo se unen líneas del mismo archivo.');
   if (a.ref.ci === b.ref.ci && a.ref.i === b.ref.i) return mal('Es la misma línea. Para unir sus extremos, usa «Cerrar».');
   if (b.el.cerrada) return mal('Esa línea está cerrada: no tiene extremos que unir.');
-  const { hueco, juntos, extremos } = M.unir(a.el, b.el), { linea } = M.unir(leer(a.ref), leer(b.ref), tolDe(ent), 0.001, extremos);
+  const { hueco, juntos, extremos } = M.extremosDeUnion(a.el, b.el), linea = M.unir(leer(a.ref), leer(b.ref), tolDe(ent), 0.001, extremos);
   if (!await cambiar(a, [{ ref: a.ref, por: [linea] }, { ref: b.ref, por: [] }])) return;
   const curva = a.el.arco || b.el.arco ? ' El arco pasa a ser parte de una polilínea.' : '';
   avisar((hueco > 0.001 ? `Líneas unidas con un tramo nuevo de ${fmt(hueco, 3)} m.` : !juntos ? 'Líneas unidas; en la unión hay dos vértices, porque sus cotas no son iguales.' : 'Líneas unidas.') + curva, '', 5000);
@@ -169,6 +164,8 @@ async function borrar(sel) {
 let llenos = null, elegido = null, modoLleno = '', codigo = '', numero = ''; // valores puestos, elemento al que corresponden, y código y número que había para dibujar
 const escribir = (v) => { for (const [id, t] of Object.entries(v)) $('#' + id).value = t; };
 const texto = (v) => (isFinite(v) ? v.toFixed(3) : '');
+/** Con algo elegido, el cuadro del número no es el de dibujar: el de dibujar se repone al soltarlo. */
+export const numeroPrestado = () => !!elegido;
 /** ¿Se ha escrito otra cosa en el cuadro? */
 const cambiado = (id) => !!llenos && id in llenos && $('#' + id).value.trim() !== llenos[id];
 function llenar() {
@@ -208,7 +205,7 @@ export function pintarModificar() {
   return { coord: !!b, num: datos && s.el.t === 'p', cod: datos, cota: !!b || datos, accion: b ? 'Mover' : datos ? 'Aplicar' : '', quitar: modo === 'vert' && !!b, paso };
 }
 /** Botón «Mover» o «Aplicar», o Intro en un cuadro. */
-export function aplicarEscrito(leerCuadro) {
+export function aplicarEscrito() {
   const { mod } = trazo, s = mod.sel, b = mod.cogido; if (!s) return;
   const z = leerCuadro('#dibZ', 'La cota'); if (z === null) return;
   if (b) {
@@ -241,6 +238,7 @@ export const quitarElegido = () => { const { mod } = trazo; if (mod.sel?.k != nu
 /** Lo que necesita visor/modificar.js. */
 export const eventosModificar = {
   elegir, propios, mover, vertice, unir, partir, cerrar, borrar,
-  cota: () => (cambiado('dibZ') ? leerNumero($('#dibZ').value) ?? NaN : undefined),
+  cota: () => (cambiado('dibZ') ? leerNumero($('#dibZ').value) ?? undefined : undefined),
+  cotaValida: () => !cambiado('dibZ') || leerCuadro('#dibZ', 'La cota') !== null,
   aviso: (t) => avisar(t, '', 6000),
 };

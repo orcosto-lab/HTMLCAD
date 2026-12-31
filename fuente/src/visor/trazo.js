@@ -4,19 +4,15 @@
 // Todas las coordenadas son absolutas, en el sistema de la vista y en doble precisión.
 import { arcoPor3, circulo as circuloDe, longitudArco, pieEnArco, pieEnArcoADistancia, verticesArco } from '../nucleo/arcos.js';
 import { alturaSobre, extremoPerpendicular, longitudPlanta, pieADistancia, pieEnLinea } from '../nucleo/dibujo.js';
-import { fmt } from '../nucleo/texto.js';
-import { capturarPunto } from './medir.js';
-import { Modificar, MODOS_MODIFICAR } from './modificar.js';
+import { coinciden } from '../nucleo/modificar.js';
+import { capturarPunto, enganchado } from './medir.js';
+import { COLOR, Modificar, MODOS_MODIFICAR, textoTramo } from './modificar.js';
 
 export const MODOS_DIBUJAR = { punto: 'Punto', linea: 'Línea', poli: 'Polilínea', arco: 'Arco', circ: 'Círculo' };
 export const MODOS = { sel: 'Seleccionar', ...MODOS_DIBUJAR, ...MODOS_MODIFICAR };
 // El segundo clic de un doble clic no marca otro punto. 900 ms es lo más que admite Windows entre los dos; en una
 // perpendicular y en los vértices se puede pulsar dos veces en el mismo sitio (la línea y el arranque o el vértice)
 const DOBLE = { px: 5, ms: 900, sel: 0, perp: 400, vert: 400 };
-const COLOR = '#0b7a3e';
-/** Medidas de lo que se está trazando ({ d, z, r }, ver tramoFinal) como texto. */
-export const textoTramo = ({ d, z, r }, sep = '  ') => (r ? `R: ${fmt(r, 3)}` : `D: ${fmt(d, 3)}`) + (isFinite(z) ? `${sep}Z: ${fmt(z, 3)}` : '');
-const enganchado = (p) => !!p && p.tipo !== 'libre' && p.tipo !== 'superficie';
 const mismo = (a, b) => a.every((v, i) => v === b[i] || (Number.isNaN(v) && Number.isNaN(b[i])));
 
 export class Trazo {
@@ -91,7 +87,11 @@ export class Trazo {
   /** Termina la línea en curso (cerrada: une el último vértice con el primero). */
   terminar(cerrada = false) {
     if (this.modo === 'arco' || this.modo === 'circ' || this.v.length < (cerrada ? 3 : 2)) return;
-    const v = this.v; this.v = []; this.cursor = null;
+    const v = [...this.v];
+    // el último, marcado otra vez sobre el primero, sobra: la línea ya se cierra sola
+    if (cerrada) while (v.length > 1 && coinciden(v[v.length - 1], v[0], 0.001, 0.001)) v.pop();
+    if (cerrada && v.length < 3) { this.ev.aviso('Para cerrar una línea hacen falta 3 vértices distintos.'); return; }
+    this.v = []; this.cursor = null;
     this.ev.linea(v, cerrada);
     this.acabar();
   }
@@ -134,9 +134,8 @@ export class Trazo {
   /** Vuelve a resaltar lo seleccionado tras redibujar, que quita el resalte. */
   resaltarSel() { if (this.mod.sel) this.mod.resaltar(); }
   /** Punto de la línea elegida que corresponde al cursor: el pie del punto enganchado o el sitio de la línea que se señala. */
-  pieBajo(px, py, libre) {
+  pieBajo(px, py, libre, p = this.capturar(px, py, libre)) {
     const en = ([x, y]) => this.pieEnBase(x, y);
-    const p = this.capturar(px, py, libre);
     if (enganchado(p)) return en(p.abs);
     const l = this.visor.es3d && this.ev.lineaEn(px, py); // en 3D lo que hay detrás de la línea no vale
     return l ? en([l.x, l.y]) : p && !this.visor.es3d ? en(p.abs) : null;
@@ -164,12 +163,12 @@ export class Trazo {
   // ---------- cursor y dibujo provisional ----------
   mover(px, py, libre) {
     const ahora = performance.now(); if (ahora - this.tMover < 30) return; this.tMover = ahora;
-    if (this.modificando && this.modo !== 'perp') { this.mod.mover(px, py, libre); this.visor.pintar(); return; }
+    if (this.modificando && this.modo !== 'perp') { if (this.mod.mover(px, py, libre)) this.visor.pintar(); return; }
     const p = this.capturar(px, py, libre);
     this.marca = enganchado(p) ? p.abs : null;
     if (this.modo !== 'perp') this.cursor = p && this.conCota(p.abs);
     else if (this.pie) { this.cursor = p && p.abs; if (p) this.lado = alturaSobre(this.pie, p.abs[0], p.abs[1]) < 0 ? -1 : 1; }
-    else this.cursor = this.base && this.pieBajo(px, py, libre);
+    else this.cursor = this.base && this.pieBajo(px, py, libre, p);
     if (this.enCurso) this.ev.cambio();
     this.visor.pintar();
   }
@@ -201,7 +200,7 @@ export class Trazo {
   }
   dibujar(ctx) {
     if (!this.activo) return;
-    const o = this.visor.origen, P = this.visor.matrizPantalla(), pant = (p) => P(p[0] - o[0], p[1] - o[1], isFinite(p[2]) ? p[2] - o[2] : 0);
+    const pant = this.visor.pantallaAbs();
     const circulo = (s, r) => { ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, 7); ctx.fill(); ctx.stroke(); };
     const etiqueta = (q, txt) => {
       ctx.font = '12px system-ui, sans-serif';

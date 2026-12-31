@@ -1,7 +1,8 @@
 // Arcos y círculos horizontales. En el modelo son una línea más (sus vértices, para verlos, medirlos y engancharse a ellos),
 // con lo que son de verdad en `arco` = { cx, cy, r, a0, a1 }: centro, radio y ángulos en radianes, de a0 a a1 en sentido
 // antihorario. Un círculo es una línea cerrada, de 0 a 2π. Lo que cambie los vértices por su cuenta tiene que quitar `arco`.
-const V = 2 * Math.PI;
+import { normalizar, PI2 as V } from './angulos.js';
+
 const FLECHA = 0.001, PASO_MAX = Math.PI / 36, PASO_MIN = V / 1440; // separación entre el arco y sus tramos, y tramo mayor y menor
 
 /** Vértices [x, y, z, …] de un arco (con sus dos extremos) o de un círculo (sin repetir el primero). */
@@ -21,7 +22,7 @@ export function arcoPor3(p, q, s) {
   const ang = (x, y) => Math.atan2(y - uy, x - ux);
   let a0 = ang(0, 0), a1 = ang(ex, ey);
   if (d < 0) [a0, a1] = [a1, a0]; // en sentido horario: el mismo arco, recorrido al revés
-  if (a0 < 0) a0 += V;
+  a0 = normalizar(a0);
   while (a1 <= a0) a1 += V;
   return { cx: p[0] + ux, cy: p[1] + uy, r: Math.hypot(ux, uy), a0, a1 };
 }
@@ -31,6 +32,8 @@ export function leerArco(a) {
   const l = a && [a.cx, a.cy, a.r, a.a0, a.a1];
   return l && l.every((v) => typeof v === 'number' && isFinite(v)) && a.r > 0 && a.a1 > a.a0 ? { cx: a.cx, cy: a.cy, r: a.r, a0: a.a0, a1: a.a1 } : null;
 }
+/** ¿Da la vuelta entera? También un arco abierto de 0 a 360°, que en un CAD solo se puede escribir como círculo. */
+export const esVuelta = ({ a0, a1 }) => a1 - a0 >= V - 1e-9;
 /** Cómo se llama una línea en los textos. */
 export const nombreLinea = (l) => (!l.arco ? 'Línea' : l.cerrada ? 'Círculo' : 'Arco');
 export const longitudArco = ({ r, a0, a1 }) => r * (a1 - a0);
@@ -39,7 +42,7 @@ function pieEn({ cx, cy, r, a0 }, g, z) { const c = Math.cos(a0 + g), s = Math.s
 /** Punto del arco más cercano en planta a (x, y); de un arco abierto, sin pasarse de sus extremos. */
 export function pieEnArco(arco, z, cerrada, x, y) {
   const total = arco.a1 - arco.a0;
-  let g = (Math.atan2(y - arco.cy, x - arco.cx) - arco.a0) % V; if (g < 0) g += V;
+  let g = normalizar(Math.atan2(y - arco.cy, x - arco.cx) - arco.a0);
   if (!cerrada && g > total) g = g - total < V - g ? total : 0;
   return pieEn(arco, g, z);
 }

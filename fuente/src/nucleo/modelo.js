@@ -8,7 +8,7 @@
 //   lineas:    [{ xyz: Float64Array, cerrada, attr }],              (bloque: ver Capas; también en polígonos y textos)
 //   poligonos: [{ anillos: [Float64Array], attr }],          (el primero es el exterior)
 //   textos:    [{ x, y, z, texto, altura, rot (grados), attr }],
-//   tin:       { xyz: Float64Array, tri: Uint32Array } | null (superficie triangulada)
+//   tin:       { xyz: Float64Array, tri: Uint32Array, bloques? } | null (superficie triangulada; bloques: ver Capa.malla)
 // }
 // Las coordenadas van en el sistema del archivo (archivo.crs). Una Z desconocida es NaN.
 
@@ -21,7 +21,7 @@ export class Capa {
     this.color = color;
     this.p = []; this.pa = []; this.hayAttrP = false;
     this.lineas = []; this.poligonos = []; this.textos = [];
-    this.tv = []; this.tt = [];
+    this.tv = []; this.tt = []; this.tb = [];
     this.bloque = 0; this.dentro = null; // lo pone Capas
   }
   get deBloque() { return this.bloque ? { bloque: this.bloque } : null; }
@@ -41,9 +41,17 @@ export class Capa {
   texto(x, y, z, texto, altura = 0, rot = 0, attr = null) {
     if (texto !== '' && texto != null) this.textos.push({ x, y, z: z ?? NaN, texto: String(texto), altura: +altura || 0, rot: +rot || 0, attr, ...this.deBloque });
   }
-  /** Añade una malla indexada: xyz plano y triángulos (índices locales a xyz). */
+  /**
+   * Añade una malla indexada: xyz plano y triángulos (índices locales a xyz). Lo que es de una inserción de bloque va seguido y
+   * queda apuntado en `bloques`: [{ bloque, v: [primer vértice, siguiente al último], t: [lo mismo, en triángulos] }].
+   */
   malla(xyz, tri) {
-    const base = this.tv.length / 3;
+    const base = this.tv.length / 3, t = this.tt.length / 3;
+    if (this.bloque) {
+      let b = this.tb[this.tb.length - 1];
+      if (b?.bloque !== this.bloque || b.v[1] !== base) this.tb.push((b = { bloque: this.bloque, v: [base, base], t: [t, t] }));
+      b.v[1] += xyz.length / 3; b.t[1] += tri.length / 3;
+    }
     for (let i = 0; i < xyz.length; i++) this.tv.push(xyz[i]);
     for (let i = 0; i < tri.length; i++) this.tt.push(tri[i] + base);
   }
@@ -54,7 +62,7 @@ export class Capa {
       nombre: this.nombre, color: this.color, visible: true,
       puntos: { xyz: Float64Array.from(this.p), attr: this.hayAttrP ? this.pa : null },
       lineas: this.lineas, poligonos: this.poligonos, textos: this.textos,
-      tin: this.tt.length ? { xyz: Float64Array.from(this.tv), tri: Uint32Array.from(this.tt) } : null,
+      tin: this.tt.length ? { xyz: Float64Array.from(this.tv), tri: Uint32Array.from(this.tt), ...(this.tb.length && { bloques: this.tb }) } : null,
     };
   }
 }

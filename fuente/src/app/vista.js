@@ -45,12 +45,18 @@ export function deVista(ent) {
   return f ? (p) => [...f(p[0], p[1]), p[2]] : (p) => p;
 }
 
+/** Copia de las coordenadas [x, y, …] de un archivo (de `paso` en `paso` números) en el sistema de la vista. */
+export function xyzEnVista(ent, xyz, paso = 3) {
+  const f = aVista(ent), o = Float64Array.from(xyz);
+  if (f) for (let i = 0; i < o.length; i += paso) [o[i], o[i + 1]] = f(o[i], o[i + 1]);
+  return o;
+}
+
 /** Cota de la malla completa de un MDT bajo un punto de la vista (relativo al origen), o NaN. */
 export function cotaMalla(k, rel) {
   const r = deClave(k), m = r?.capa?.malla;
   if (!m || !rel) return NaN;
-  let x = rel[0] + visor.origen[0], y = rel[1] + visor.origen[1];
-  if (aVista(r.ent)) { const inv = CRS.transformador(E.vista, r.ent.a.crs); if (!inv) return NaN; [x, y] = inv(x, y); }
+  const [x, y] = deVista(r.ent)([rel[0] + visor.origen[0], rel[1] + visor.origen[1]]);
   return cotaEnMalla(m, x, y);
 }
 
@@ -62,8 +68,7 @@ export function cotaBajo(x, y) {
   for (const ent of E.archivos) {
     for (const c of ent.a.capas) {
       if (!c.malla || !c.visible) continue;
-      let px = x, py = y;
-      if (aVista(ent)) { const inv = CRS.transformador(E.vista, ent.a.crs); if (!inv) continue; [px, py] = inv(x, y); }
+      const [px, py] = deVista(ent)([x, y]);
       const z = cotaEnMalla(c.malla, px, py);
       if (isFinite(z)) return z;
     }

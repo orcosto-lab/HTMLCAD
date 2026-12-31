@@ -80,6 +80,9 @@ export function capturarPunto(visor, px, py, { enganche, tol, cota }) {
   return null;
 }
 
+/** ¿Lo capturado es un punto o un vértice, y no un sitio cualquiera? */
+export const enganchado = (p) => !!p && p.tipo !== 'libre' && p.tipo !== 'superficie';
+
 export class Medida {
   /** ev: { crs: () => sistema de la vista, cambio: () => {}, unidad: () => 'sex' | 'cen' | 'ambas' } */
   constructor(visor, ev) {
@@ -111,7 +114,7 @@ export class Medida {
     const ahora = performance.now(); if (ahora - this.tMover < 30) return; this.tMover = ahora;
     const p = this.capturar(px, py, libre);
     this.cursor = p ? p.rel : null; this.cursorAbs = p ? p.abs : null;
-    this.marca = p && p.tipo !== 'libre' && p.tipo !== 'superficie' ? p : null;
+    this.marca = enganchado(p) ? p : null;
     this.visor.pintar();
     if (!this.terminada && this.v.length) this.ev.cambio();
   }

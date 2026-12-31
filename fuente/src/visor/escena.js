@@ -412,6 +412,9 @@ export class Visor {
     };
   }
 
+  /** Igual, con coordenadas absolutas [x, y, z]; una cota desconocida se ve en la 0 del dibujo. */
+  pantallaAbs() { const o = this.origen, P = this.matrizPantalla(); return (p) => P(p[0] - o[0], p[1] - o[1], isFinite(p[2]) ? p[2] - o[2] : 0); }
+
   /**
    * Elemento más cercano al píxel: { clave, tipo, indice, rel: [x,y,z] } o null.
    * filtro: { tipos: ['linea', …], claves: Set de capas }, para buscar solo entre esos (sin superficies ni rellenos).
@@ -419,10 +422,11 @@ export class Visor {
   identificar(px, py, tol = 8, filtro = null) {
     const P = this.matrizPantalla();
     let mejor = null, dmin = tol;
-    const proponer = (clave, tipo, indice, d, rel) => { if (d <= dmin && (!filtro?.tipos || filtro.tipos.includes(tipo))) { dmin = d; mejor = { clave, tipo, indice, rel }; } };
+    const vale = (tipo) => !filtro?.tipos || filtro.tipos.includes(tipo);
+    const proponer = (clave, tipo, indice, d, rel) => { if (d <= dmin) { dmin = d; mejor = { clave, tipo, indice, rel }; } };
     for (const [clave, { grupo, datos }] of this.capas) {
       if (!grupo.visible || (filtro?.claves && !filtro.claves.has(clave))) continue;
-      const pts = datos.puntos;
+      const pts = vale('punto') && datos.puntos;
       if (pts) for (let i = 0; i < pts.length; i += 3) {
         const s = P(pts[i], pts[i + 1], pts[i + 2]); if (!s) continue;
         let d = Math.hypot(s[0] - px, s[1] - py);
@@ -430,9 +434,9 @@ export class Visor {
         if (datos.bandera) d = Math.min(d, Math.max(0, Math.hypot(s[0] + BANDERA.banderin[0] * BANDERA.px - px, s[1] + BANDERA.banderin[1] * BANDERA.px - py) - 5));
         if (d < dmin) proponer(clave, 'punto', i / 3, d - 0.5, [pts[i], pts[i + 1], pts[i + 2]]);
       }
-      datos.textos.forEach((t, i) => { const s = P(t.x, t.y, t.z); if (s) { const d = Math.hypot(s[0] - px, s[1] - py); if (d < dmin) proponer(clave, 'texto', i, d, [t.x, t.y, t.z]); } });
+      if (vale('texto')) datos.textos.forEach((t, i) => { const s = P(t.x, t.y, t.z); if (s) { const d = Math.hypot(s[0] - px, s[1] - py); if (d < dmin) proponer(clave, 'texto', i, d, [t.x, t.y, t.z]); } });
       for (const [segs, dueño, tipo] of [[datos.segs, datos.dueñoSeg, 'linea'], [datos.contornos, datos.dueñoCont, 'poligono']]) {
-        if (!segs) continue;
+        if (!segs || !vale(tipo)) continue;
         for (let k = 0; k < segs.length; k += 6) {
           const a = P(segs[k], segs[k + 1], segs[k + 2]), b = P(segs[k + 3], segs[k + 4], segs[k + 5]);
           if (!a || !b) continue;

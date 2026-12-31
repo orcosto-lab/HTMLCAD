@@ -5,6 +5,7 @@
 // CIRCLE; polígonos → POLYLINE cerradas; textos → TEXT; superficies → 3DFACE. Con op.bloques, cada punto es un bloque PUNTO (aspa y
 // atributos NUMERO, COTA y CODIGO), como los puntos COGO de Civil 3D pasados a bloques de AutoCAD.
 import { hexAAci } from '../nucleo/aci.js';
+import { normalizar, RAD_SEX } from '../nucleo/angulos.js';
 import { codificar, enUnaLinea, fmt } from '../nucleo/texto.js';
 import { ATRIBUTOS, prepararCad, recorrerCad } from './cad.js';
 
@@ -76,7 +77,7 @@ export function escribirDxf(capas, op = {}) {
     },
     // con 6 decimales como poco: el redondeo del centro y del radio separaría sus extremos de las líneas en que acaban
     arco(capa, a, z, esCirculo) {
-      const f = (v) => fmt(v, Math.max(6, dec)), g = (v) => fmt(((v * 180 / Math.PI) % 360 + 360) % 360, 9);
+      const f = (v) => fmt(v, Math.max(6, dec)), g = (v) => fmt(normalizar(v) * RAD_SEX, 9);
       w(0, esCirculo ? 'CIRCLE' : 'ARC'); w(8, capa); w(10, f(a.cx)); w(20, f(a.cy)); w(30, n(z)); w(40, f(a.r));
       if (!esCirculo) { w(50, g(a.a0)); w(51, g(a.a1)); }
     },

@@ -6,7 +6,8 @@ import * as Doc from '../nucleo/documento.js';
 import * as M from '../nucleo/modificar.js';
 import { codigoDe, numeroDe } from '../nucleo/modelo.js';
 import { avisar } from '../ui/comun.js';
-import { E, clave } from './estado.js';
+import { datosPerdidos } from '../escritores/comun.js';
+import { E, clave, sinGuardar } from './estado.js';
 import { aVista, visor } from './vista.js';
 import { pintarPanel } from './panel.js';
 import { refrescarTabla } from './seleccion.js';
@@ -60,6 +61,18 @@ export const rehacer = () => paso(deshechos, hechos, false);
 
 /** Cómo están ahora unos archivos, para saber al acabar de exportar si han cambiado mientras tanto. */
 export const versiones = (ents) => ents.map((ent) => ({ ent, v: ent.dibujo?.version ?? ent.cambios?.v }));
+/** De los que tienen cambios sin guardar, los que con esta exportación los seguirían teniendo: { bien: [ent], avisos }. */
+export function separarIncompletos(ents, o, vista) {
+  const bien = [], avisos = [];
+  for (const ent of ents) {
+    const crs = CRS.esConocido(ent.a.crs) ? ent.a.crs : vista;
+    const pierde = (op) => datosPerdidos(ent.a.capas, op, CRS.esConocido(crs) && CRS.esConocido(o.crs) && !CRS.iguales(crs, o.crs));
+    const falta = sinGuardar(ent) ? pierde(o) : [];
+    if (!falta.length) { bien.push(ent); continue; }
+    avisos.push(`«${ent.a.nombre}» queda sin guardar: en este archivo no van ${[falta.slice(0, -1).join(', '), falta.at(-1)].filter(Boolean).join(' ni ')}.` + (pierde({ ...o, bloques: true }).length < falta.length ? ' «Puntos como bloque» lleva los de los puntos.' : ''));
+  }
+  return { bien, avisos };
+}
 /** Tras exportarlos enteros (lista: lo que dio versiones al empezar), ya no tienen cambios sin guardar. */
 export function marcarExportados(lista) {
   for (const { ent, v } of lista) {
@@ -144,7 +157,11 @@ export async function sustituir(ent, lista) {
         ...M.cambiosDelDibujo(ent.a, attr, antes, por[0] || null));
     } else {
       const l = c.lineas[ref.i];
-      cambios.push({ ci: ref.ci, lista: 'lineas', i: ref.i, quita: [l], pone: por.map((e) => ({ ...l, xyz: Float64Array.from(e.xyz), cerrada: e.cerrada, arco: e.arco, attr: M.conDatos(l.attr, { c: e.c, z: M.cotaUnica(e.xyz) }, M.cotaUnica(l.xyz)) })) });
+      cambios.push({ ci: ref.ci, lista: 'lineas', i: ref.i, quita: [l], pone: por.map((e) => {
+        let attr = M.conDatos(l.attr, { c: e.c, z: M.cotaUnica(e.xyz) }, M.cotaUnica(l.xyz));
+        if (l.arco && !e.arco && attr?.radio != null) { attr = { ...attr }; delete attr.radio; } // ya no es un arco
+        return { ...l, xyz: e.xyz === l.xyz ? l.xyz : Float64Array.from(e.xyz), cerrada: e.cerrada, arco: e.arco, attr };
+      }) });
     }
   }
   cambios.sort((p, q) => q.i - p.i); // de atrás adelante, para que los índices de cada lista sigan valiendo

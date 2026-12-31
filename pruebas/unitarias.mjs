@@ -980,7 +980,7 @@ console.log('Arcos y círculos (V0.10.3)');
   const ar = D.archivoDeDibujo(d), d2 = D.leerDibujo(JSON.parse(JSON.stringify(D.datosDeDibujo(d))));
   ok(d2.elementos[0].arco.r === a.r && d2.elementos[1].arco.a1 === 2 * Math.PI && !D.leerDibujo({ v: 1, crs: d.crs, elementos: [{ t: 'l', xyz: [0, 0, 0, 1, 1, 1], arco: { cx: 0, cy: null, r: 1, a0: 0, a1: 1 } }] }).elementos[0].arco, 'La copia automática los conserva; uno mal guardado queda en polilínea');
   const l = ar.capas[0].lineas[0];
-  ok(l.arco && [M.ponerVertice(l, 1, [0, 0, 0]), M.insertarVertice(l, 1, [0, 0, 0]), M.quitarVertice(l, 1), ...M.partir(l, 3), M.unir(l, l).linea, M.cambiarCierre(l)].every((q) => !q.arco), 'Al cambiar sus vértices deja de ser un arco');
+  ok(l.arco && [M.ponerVertice(l, 1, [0, 0, 0]), M.insertarVertice(l, 1, [0, 0, 0]), M.quitarVertice(l, 1), ...M.partir(l, 3), M.unir(l, l), M.cambiarCierre(l)].every((q) => !q.arco), 'Al cambiar sus vértices deja de ser un arco');
   const V = path.join(AQUI, '..', 'fuente', 'vendor'), { default: crear } = await import(pathToFileURL(path.join(V, 'libredwg-web', 'libredwg-web.js')).href);
   const rec = { wasm: fs.readFileSync(path.join(V, 'libredwg-web', 'libredwg-web.wasm')), crear };
   const bien = (q) => { const x = q.capas.find((c) => c.nombre === 'ACERA').lineas[0], c = q.capas.find((k) => k.nombre === 'POZO').lineas[0]; return x.attr.tipo === 'ARC' && c.attr.tipo === 'CIRCLE' && c.cerrada && cerca(x.arco.cx, X) && cerca(x.arco.cy, Y) && cerca(x.arco.r, 10) && cerca(x.arco.a0, 0) && cerca(x.arco.a1, Math.PI) && x.xyz[2] === 7 && cerca(c.arco.r, 2.5) && cerca(c.arco.cx, X + 50); };
@@ -992,6 +992,19 @@ console.log('Arcos y círculos (V0.10.3)');
   ok(otro.capas.every((c) => c.lineas.every((q) => !q.arco)) && otro.avisos.some((q) => /salen como polilíneas/.test(q)) && prepararCapas([ar], () => true, d.crs, null).capas[0].lineas[0].arco, 'A otro sistema van como polilíneas, y se avisa');
   const pa = A.pieEnArco(a, 7, false, X + 3, Y + 11), pf = A.pieEnArco(a, 7, false, X + 9, Y - 3), pd = A.pieEnArcoADistancia(a, 7, 10 * Math.PI / 2), px = (pa.x - X - 3) * pa.normal[1] - (pa.y - Y - 11) * pa.normal[0];
   ok(cerca(px, 0) && cerca(Math.hypot(pa.x - X, pa.y - Y), 10) && cerca(pf.x, X + 10) && cerca(pf.s, 0) && cerca(pd.x, X) && cerca(pd.y, Y + 10) && cerca(A.pieEnArcoADistancia(a, 7, 5, true).s, 10 * Math.PI - 5) && !A.pieEnArcoADistancia(a, 7, 31.42), 'Perpendicular a un arco: por su radio, pasa por el punto dado y las distancias van sobre el arco');
+  // un ARC leído, que trae tramos de 5°, al partirlo o unirlo se rehace con los de 1 mm de separación
+  const arcoDxf = (g0, g1, r = 100) => leerDxf(new TextEncoder().encode(['0', 'SECTION', '2', 'ENTITIES', '0', 'ARC', '8', 'C', '10', '0', '20', '0', '30', '5', '40', String(r), '50', String(g0), '51', String(g1), '0', 'ENDSEC', '0', 'EOF'].join('\n')), 'c.dxf').capas;
+  const sep = (q) => { let m = 0; for (let i = 3; i < q.xyz.length; i += 3) m = Math.max(m, 100 - Math.hypot((q.xyz[i] + q.xyz[i - 3]) / 2, (q.xyz[i + 1] + q.xyz[i - 2]) / 2)); return m; };
+  const leido = arcoDxf(0, 90)[0].lineas[0], pt = M.partirArco(leido, 90 * Math.cos(0.7), 90 * Math.sin(0.7)), un = M.unir(leido, { t: 'l', xyz: [100, 0, 5, 120, 0, 5], cerrada: false }), fin = pt[0].xyz.slice(-3);
+  ok(sep(leido) > 0.09 && pt.length === 2 && pt.every((q) => sep(q) < 0.00101 && !q.arco && !q.cerrada) && cerca(fin[0], 100 * Math.cos(0.7)) && cerca(fin[1], 100 * Math.sin(0.7)) && fin.every((v, i) => cerca(v, pt[1].xyz[i])) && fin[2] === 5
+    && sep({ xyz: un.xyz.slice(3) }) < 0.00101 && un.xyz[0] === 120 && !M.partirArco(leido, 100, -3), 'Un arco leído, al partirlo o unirlo, se aparta 1 mm como mucho, y se parte justo por el punto; por su extremo, no');
+  const cir = M.partirArco(ar.capas[1].lineas[0], X + 50, Y + 9);
+  ok(cir.length === 1 && !cir[0].cerrada && [0, cir[0].xyz.length - 3].every((i) => cerca(cir[0].xyz[i], X + 50) && cerca(cir[0].xyz[i + 1], Y + 2.5)), 'Un círculo partido empieza y acaba en ese punto');
+  // un ARC de vuelta entera y los ángulos del DWG
+  const vuelta = arcoDxf(0, 360), tv = new TextDecoder().decode(escribirDxf(vuelta, {}).bytes), giro = [{ ...ar.capas[0], lineas: [{ ...l, arco: { ...a, a0: -Math.PI / 2, a1: 0.5 } }] }];
+  const binario = (c) => { const { datos } = prepararDwg(c, { insunits: 6 }); return { tipo: datos[datos.length - 53], v: new DataView(datos.buffer, datos.byteOffset + datos.length - 16) }; }, bg = binario(giro);
+  ok(vuelta[0].lineas[0].arco && /\r\nCIRCLE\r\n/.test(tv) && !/\r\nARC\r\n/.test(tv) && prepararDwg(vuelta, { insunits: 6 }).datos.at(-37) === 7, 'Un ARC de 0 a 360° sale como círculo en DXF y DWG');
+  ok(bg.tipo === 8 && cerca(bg.v.getFloat64(0, true), 1.5 * Math.PI) && cerca(bg.v.getFloat64(8, true), 0.5), 'Los ángulos del DWG van entre 0 y 360°');
   // dentro de un bloque girado y a escala; con escalas distintas o visto por debajo, polilínea
   const ins = (...m) => ['0', 'SECTION', '2', 'BLOCKS', '0', 'BLOCK', '2', 'B', '70', '0', '10', '0', '20', '0', '30', '0', '0', 'ARC', '8', 'C', '10', '1', '20', '0', '30', '0', '40', '1', '50', '0', '51', '90', '0', 'ENDBLK', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'INSERT', '8', '0', '2', 'B', '10', '10', '20', '0', '30', '0', ...m, '0', 'ENDSEC', '0', 'EOF'].join('\n');
   const de = (...m) => leerDxf(new TextEncoder().encode(ins(...m)), 'b.dxf').capas.find((c) => c.lineas.length).lineas[0], q = de('41', '2', '42', '2', '43', '2', '50', '90');
@@ -1175,9 +1188,9 @@ console.log('Modificar');
   ok(p.length === 2 && s(p[0]) === '0,0,1,10,0,2,10,10,3' && s(p[1]) === '10,10,3,0,10,4' && p[1].c === 'A' && !M.partir(l, 0) && !M.partir(l, 3), 'Partir por un vértice: dos líneas; por un extremo, no');
   ok(pc.length === 1 && !pc[0].cerrada && s(pc[0]) === '10,0,2,10,10,3,0,10,4,0,0,1,10,0,2', 'Partir una cerrada: una abierta que empieza y acaba ahí');
   const a = L(false, [0, 0, 1], [5, 0, 1]), b1 = [5, 0, 1], b2 = [9, 0, 7];
-  ok(['5,0,1,9,0,7', '9,0,7,5,0,1'].every((_, i) => s(M.unir(a, i ? L(false, b2, b1) : L(false, b1, b2)).linea) === '0,0,1,5,0,1,9,0,7'), 'Unir por el final, venga la otra en el sentido que venga: un solo vértice y el sentido de la primera');
-  ok([[[0, 0, 1], [-4, 0, 3]], [[-4, 0, 3], [0, 0, 1]]].every((q) => s(M.unir(a, L(false, ...q)).linea) === '-4,0,3,0,0,1,5,0,1'), 'Unir por el principio');
-  const h = M.unir(a, L(false, [8, 4, 0], [20, 0, 0])), dz = M.unir(a, L(false, [5, 0, 2], [9, 0, 7])), nan = M.unir(L(false, [0, 0, 1], [5, 0, NaN]), L(false, [5, 0, 2], [9, 0, 7]));
+  ok(['5,0,1,9,0,7', '9,0,7,5,0,1'].every((_, i) => s(M.unir(a, i ? L(false, b2, b1) : L(false, b1, b2))) === '0,0,1,5,0,1,9,0,7'), 'Unir por el final, venga la otra en el sentido que venga: un solo vértice y el sentido de la primera');
+  ok([[[0, 0, 1], [-4, 0, 3]], [[-4, 0, 3], [0, 0, 1]]].every((q) => s(M.unir(a, L(false, ...q))) === '-4,0,3,0,0,1,5,0,1'), 'Unir por el principio');
+  const u2 = (p, q) => ({ linea: M.unir(p, q), ...M.extremosDeUnion(p, q) }), h = u2(a, L(false, [8, 4, 0], [20, 0, 0])), dz = u2(a, L(false, [5, 0, 2], [9, 0, 7])), nan = u2(L(false, [0, 0, 1], [5, 0, NaN]), L(false, [5, 0, 2], [9, 0, 7]));
   ok(h.hueco === 5 && !h.juntos && !dz.juntos && nan.juntos && h.linea.xyz.length === 12 && dz.linea.xyz.length === 12 && nan.linea.xyz.length === 9 && nan.linea.xyz[5] === 2, 'Unir con hueco pone un tramo; con cotas distintas quedan los dos vértices; sin cota toma la conocida');
   ok(M.cambiarCierre(c).cerrada === false && M.cambiarCierre(L(false, [0, 0, 0], [5, 0, 0], [5, 5, 0], [0, 0, NaN])).xyz.length === 9 && M.cambiarCierre(a) === null, 'Cerrar no repite el vértice si ya acababa donde empieza; con 2 vértices no se puede');
   ok(s(l) === copia, 'Ninguna operación cambia la línea que recibe');
@@ -1205,23 +1218,53 @@ console.log('Modificar');
 }
 
 {
-  // bloques: lo de dentro de cada inserción va con su punto (aquí, con otro bloque anidado y un atributo)
+  // bloques: lo de dentro de cada inserción va con su punto (aquí, con otro bloque anidado, un atributo y una cara 3D)
   const M = await imp('nucleo/modificar.js'), { leerDxf } = await imp('lectores/dxf.js');
   const par = (...l) => l.map(([c, v]) => `${c}\n${v}`).join('\n');
   const lin = (x) => par([0, 'LINE'], [8, '0'], [10, -1], [20, x], [30, 0], [11, 1], [21, x], [31, 0]);
+  const cara = par([0, '3DFACE'], [8, '0'], ...[[0, 0], [1, 0], [1, 1], [1, 1]].flatMap(([x, y], k) => [[10 + k, x], [20 + k, y], [30 + k, 0]]));
   const ins = (n, x, z, m) => par([0, 'INSERT'], [8, 'A'], [2, n], [10, x], [20, 0], [30, z], ...m);
   const dxf = [par([0, 'SECTION'], [2, 'BLOCKS']), par([0, 'BLOCK'], [8, '0'], [2, 'B'], [70, 0], [10, 0], [20, 0], [30, 0]), lin(0), par([0, 'ENDBLK']),
-    par([0, 'BLOCK'], [8, '0'], [2, 'P'], [70, 0], [10, 0], [20, 0], [30, 0]), lin(1), lin(2), ins('B', 5, 0, []), par([0, 'ENDBLK'], [0, 'ENDSEC'], [0, 'SECTION'], [2, 'ENTITIES']),
+    par([0, 'BLOCK'], [8, '0'], [2, 'P'], [70, 0], [10, 0], [20, 0], [30, 0]), lin(1), lin(2), cara, ins('B', 5, 0, []), par([0, 'ENDBLK'], [0, 'ENDSEC'], [0, 'SECTION'], [2, 'ENTITIES']),
     ...[10, 20].map((x) => ins('P', x, 7, [[66, 1], [0, 'ATTRIB'], [8, 'A'], [10, x], [20, 0], [30, 7], [40, 1], [1, 'N' + x], [2, 'NUMERO'], [0, 'SEQEND']])), par([0, 'ENDSEC'], [0, 'EOF'])].join('\n') + '\n';
   const leido = await leerDxf(new TextEncoder().encode(dxf), 'b.dxf'), a = structuredClone(leido); // como llega del trabajador
-  const ca = a.capas.findIndex((c) => c.nombre === 'A'), c = a.capas[ca], foto = () => JSON.stringify(a.capas.map((q) => [Array.from(q.puntos.xyz), q.puntos.attr, q.lineas.map((x) => Array.from(x.xyz)), q.textos.map((t) => [t.x, t.z, t.texto])])), antes = foto();
+  const ca = a.capas.findIndex((c) => c.nombre === 'A'), c = a.capas[ca], foto = () => JSON.stringify(a.capas.map((q) => [Array.from(q.puntos.xyz), q.puntos.attr, q.lineas.map((x) => Array.from(x.xyz)), q.textos.map((t) => [t.x, t.z, t.texto]), q.tin && [Array.from(q.tin.xyz), Array.from(q.tin.tri), q.tin.bloques]])), antes = foto();
   const i = c.puntos.attr.findIndex((x) => x.NUMERO === 'N20'), at = c.puntos.attr[i], v0 = { n: 'N20', c: 'P', x: 20, y: 0, z: 7 };
   const ch = M.cambiosDelDibujo(a, at, v0, { ...v0, n: 'N21', x: 120, z: 8 });
   M.aplicarCambios(a, ch);
   const todas = a.capas.flatMap((q) => q.lineas), xs = todas.map((l) => l.xyz[0]);
   ok(todas.length === 6 && xs.filter((x) => x > 100).length === 3 && xs.filter((x) => x < 20).length === 3 && todas.find((l) => l.xyz[0] > 100).xyz[2] === 8 && c.textos.map((t) => t.texto).sort().join() === 'N10,N21' && a.capas.some((q) => q.puntos.xyz.includes(125)), `Un bloque se mueve entero, con su atributo y lo anidado, y los demás no (${ch.length} cambios)`);
+  const tin = () => a.capas.find((q) => q.tin)?.tin;
+  ok(Array.from(tin().xyz).join() === '10,0,7,11,0,7,11,1,7,120,0,8,121,0,8,121,1,8' && M.verticesDelDibujo(a, at).join().includes('121,1'), 'Sus caras 3D van con él, y las del otro bloque se quedan');
   M.aplicarCambios(a, ch, true);
+  const i1 = c.puntos.attr.findIndex((x) => x.NUMERO === 'N10'), quita = M.cambiosDelDibujo(a, c.puntos.attr[i1], { n: 'N10', c: 'P', x: 10, y: 0, z: 7 }, null);
+  M.aplicarCambios(a, quita);
+  ok(tin().tri.join() === '0,1,2' && Array.from(tin().xyz).join() === '20,0,7,21,0,7,21,1,7' && JSON.stringify(tin().bloques) === '[{"bloque":2,"v":[0,3],"t":[0,1]}]', 'Al borrar un bloque se quitan sus caras');
+  const resto = M.cambiosDelDibujo(a, at, v0, null).filter((q) => q.lista === 'tin'); M.aplicarCambios(a, resto); const sinCaras = !tin(); M.aplicarCambios(a, resto, true);
+  M.aplicarCambios(a, quita, true);
+  // el cambio apunta solo su trozo, y lo de detrás se corre bien en los dos sentidos
+  const g = { capas: [{ lineas: [], poligonos: [], textos: [], puntos: { xyz: new Float64Array(0), attr: null }, tin: { xyz: Float64Array.from({ length: 27 }, (_, i) => i), tri: Uint32Array.of(0, 1, 2, 3, 4, 5, 6, 7, 8), bloques: [{ bloque: 4, v: [3, 6], t: [1, 2] }] } }] }, g0 = JSON.stringify(g);
+  const tr = [{ ci: 0, lista: 'tin', i: 3, quita: [{ bloque: 4, v: [3, 6], t: [1, 2], xyz: g.capas[0].tin.xyz.slice(9, 18), tri: Uint32Array.of(0, 1, 2) }], pone: [] }];
+  M.aplicarCambios(g, tr); const queda = Array.from(g.capas[0].tin.tri).join() + '/' + Array.from(g.capas[0].tin.xyz).join(); M.aplicarCambios(g, tr, true);
+  ok(quita.concat(ch).filter((q) => q.lista === 'tin').every((q) => q.quita[0].xyz.length === 9) && queda === '0,1,2,3,4,5/0,1,2,3,4,5,6,7,8,18,19,20,21,22,23,24,25,26' && JSON.stringify(g) === g0, 'De una superficie se apunta solo el trozo del bloque, y se quita y se repone en su sitio');
+  ok(sinCaras, 'Sin ninguna cara, la capa deja de tener superficie');
   ok(foto() === antes && !/bloque del|Symbol/.test(antes) && M.puntoDeDibujo(a, a.capas.flatMap((q) => q.lineas)[5]).i === i, 'Se deshace igual, y cada línea sabe de qué bloque es');
+}
+
+{
+  // lo que no llega al archivo exportado: con ello sin guardar, no se da por guardado
+  const { datosPerdidos } = await imp('escritores/comun.js'), M = await imp('nucleo/modificar.js');
+  const capa = (nombre, attr, o) => ({ nombre, puntos: { xyz: new Float64Array(attr.length * 3), attr }, lineas: [], poligonos: [], textos: [], tin: null, ...o });
+  const cs = [capa('ARQ', [{ punto: '7', codigo: 'ARQ' }])], n = (c, o, t) => datosPerdidos(c, o, t).length;
+  ok(n(cs, { fmt: 'dxf' }) === 1 && n(cs, { fmt: 'dwg' }) === 1 && [{ fmt: 'dxf', numeros: true }, { fmt: 'dxf', bloques: true }, { fmt: 'dwg', cogo: true }, { fmt: 'landxml' }, { fmt: 'shp' }, { fmt: 'kmz' }, { fmt: 'geojson' }].every((o) => !n(cs, o)) && !n([capa('A', [null, { codigo: 'A' }])], { fmt: 'dxf' }), 'Exportar: los números de los puntos se pierden en DXF y DWG sin texto, bloque ni COGO');
+  const suelto = [capa('0', [{ codigo: 'ARQ' }], { lineas: [{ xyz: [], attr: { codigo: 'EJE' } }] })];
+  ok(n(suelto, { fmt: 'dxf' }) === 2 && n(suelto, { fmt: 'dxf', capaCodigo: true }) === 1 && n(suelto, { fmt: 'dxf', bloques: true }) === 1 && !n(suelto, { fmt: 'shp' }), 'Y los códigos, si no son los de su capa');
+  const varios = [capa('A', [], { textos: [{ texto: 'x' }], tin: { xyz: [], tri: [] }, lineas: [{ xyz: [], arco: { r: 1 } }] })];
+  ok(n(varios, { fmt: 'landxml' }) === 2 && n(varios, { fmt: 'kmz' }) === 2 && !n(varios, { fmt: 'dxf' }) && n(varios, { fmt: 'dxf' }, true) === 1 && !n([capa('A', [], { textos: [{ texto: '7', attr: { clase: 'AECC_COGO_POINT' } }] })], { fmt: 'landxml' }), 'Textos en LandXML, superficies en KMZ y arcos fuera de DXF y DWG');
+  // cambiar solo el código de una línea no obliga a redibujar su capa
+  const xyz = Float64Array.of(0, 0, 0, 1, 1, 1), f = { capas: [capa('A', [], { lineas: [{ xyz, cerrada: false, attr: null }] })] }, l = f.capas[0].lineas[0];
+  const ch = (x) => M.aplicarCambios(f, [{ ci: 0, lista: 'lineas', i: 0, quita: [l], pone: [x] }]).rehacer.size;
+  ok(ch({ ...l, attr: { codigo: 'Q' } }) === 0 && f.capas[0].lineas[0].attr.codigo === 'Q' && ch({ ...l, xyz: Float64Array.from(xyz) }) === 1 && ch({ ...l, cerrada: true }) === 1, 'Cambiar solo los datos de una línea no redibuja su capa');
 }
 
 console.log(fallos ? `\n${fallos} comprobación(es) fallida(s).` : '\nTodo correcto.');

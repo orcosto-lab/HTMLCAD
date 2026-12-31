@@ -1,5 +1,16 @@
 # Versiones
 
+## 0.10.4 — 31/12/2026
+
+- Exportar: si el formato o las opciones elegidas no llevan todos los datos (por ejemplo, un DXF sin los números de los puntos), lo que tenía cambios sin guardar sigue así, conserva su copia automática y se dice qué falta.
+- Mover o borrar un bloque se lleva también sus caras 3D.
+- Un arco leído de un DXF o un DWG se parte y se une con la misma precisión que los dibujados aquí (1 mm hasta 100 m de radio), y se parte justo por el punto marcado.
+- Un arco de 0 a 360° se exporta como círculo.
+- El número de punto propuesto cuenta también con los archivos que se abren con «Editar» ya abierto.
+- Arrastrar con una cota mal escrita se rechaza, como al marcar con clics; antes el punto se quedaba sin cota.
+- «Cerrar línea» no repite el primer vértice si ya se marcó al final, y pide tres distintos.
+- Menos trabajo al mover el ratón en «Editar» y al cambiar el código de una línea.
+
 ## 0.10.3 — 30/12/2026
 
 - Editar: arcos por tres puntos y círculos por centro y radio, horizontales. Se mueven (también por su centro) y se les cambia la cota y el código sin que dejen de serlo; al partirlos o unirlos pasan a ser polilíneas.

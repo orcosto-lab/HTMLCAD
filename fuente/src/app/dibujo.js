@@ -8,20 +8,20 @@ import * as D from '../nucleo/dibujo.js';
 import { codigoDe } from '../nucleo/modelo.js';
 import { fmt } from '../nucleo/texto.js';
 import { $, avisar, dialogo, esc, miles } from '../ui/comun.js';
-import { MODOS, MODOS_DIBUJAR, textoTramo, Trazo } from '../visor/trazo.js';
-import { MODOS_MODIFICAR } from '../visor/modificar.js';
+import { MODOS, MODOS_DIBUJAR, Trazo } from '../visor/trazo.js';
+import { MODOS_MODIFICAR, textoTramo } from '../visor/modificar.js';
 import { E, clave, deClave, estado } from './estado.js';
-import { aVista, cotaCorregida, deVista, visor } from './vista.js';
+import { cotaCorregida, deVista, visor, xyzEnVista } from './vista.js';
 import { añadirArchivo, cambiarContenido, reconstruir } from './archivos.js';
 import { liberarPanel, ocuparPanel, pintarPanel } from './panel.js';
 import { cerrarFicha, toque } from './seleccion.js';
 import { cerrarMedida, medida } from './medicion.js';
 import * as cambios from './cambios.js';
-import { aplicarEscrito, eventosModificar, pintarModificar, quitarElegido } from './modificar.js';
+import { aplicarEscrito, eventosModificar, numeroPrestado, pintarModificar, quitarElegido } from './modificar.js';
 
 export let trazo = null;
 const LEJOS = 200000; // m al origen del visor: más allá, float32 pierde precisión y se recoloca todo
-let desde = 0;        // mayor número de los puntos abiertos al empezar a dibujar
+let desde = 0;        // mayor número de los puntos de los archivos abiertos (ver contarPuntos)
 let vista = null;     // sistema de la vista en que están los vértices a medias
 
 const entDibujo = () => E.archivos.find((x) => x.dibujo);
@@ -137,13 +137,12 @@ function crearCirculo(c, r) {
 /** Línea o contorno de polígono bajo el píxel, en coordenadas de la vista, con el sitio (x, y) señalado. */
 export function lineaEn(px, py) {
   const h = visor.identificar(px, py, toque.matches ? 20 : 8, { tipos: ['linea', 'poligono'] }); if (!h) return null;
-  const r = deClave(h.clave), ref = { ent: r.ent, ci: r.i, tipo: h.tipo, i: h.indice }, f = aVista(r.ent), x = h.rel[0] + visor.origen[0], y = h.rel[1] + visor.origen[1];
-  const pasar = (a) => { const o = Array.from(a); if (f) for (let i = 0; i < o.length; i += 3) [o[i], o[i + 1]] = f(a[i], a[i + 1]); return o; };
-  if (h.tipo === 'linea') { const l = r.capa.lineas[h.indice]; return { ref, xyz: pasar(l.xyz), cerrada: l.cerrada, x, y }; }
+  const r = deClave(h.clave), ref = { ent: r.ent, ci: r.i, tipo: h.tipo, i: h.indice }, x = h.rel[0] + visor.origen[0], y = h.rel[1] + visor.origen[1];
+  if (h.tipo === 'linea') { const l = r.capa.lineas[h.indice]; return { ref, xyz: xyzEnVista(r.ent, l.xyz), cerrada: l.cerrada, x, y }; }
   // de un polígono, el anillo más cercano al sitio señalado
   let mejor = null, dmin = Infinity;
   for (const a of r.capa.poligonos[h.indice].anillos) {
-    const xyz = pasar(a), p = D.pieEnLinea(xyz, true, x, y), d = p ? Math.hypot(p.x - x, p.y - y) : Infinity;
+    const xyz = xyzEnVista(r.ent, a), p = D.pieEnLinea(xyz, true, x, y), d = p ? Math.hypot(p.x - x, p.y - y) : Infinity;
     if (d < dmin) { dmin = d; mejor = xyz; }
   }
   return mejor && { ref, xyz: mejor, cerrada: true, x, y };
@@ -178,7 +177,7 @@ export function teclaDibujo(e, enCampo) {
 
 // ---------- panel ----------
 /** Número de un cuadro del panel: NaN si está vacío; si no es un número, avisa y devuelve null. */
-function leer(id, nombre) {
+export function leerCuadro(id, nombre) {
   const v = D.leerNumero($(id).value);
   if (v === null) { avisar(`${nombre} no es un número válido: escribe solo cifras, con coma o punto decimal.`, 'error'); $(id).select(); }
   return v;
@@ -193,22 +192,22 @@ function cotaSuperficie(x, y) {
 /** Botón «Añadir» o Intro en un cuadro: marca las coordenadas escritas o usa la distancia o la longitud. */
 function añadirEscrito() {
   if (trazo.modo === 'perp') {
-    const v = leer('#dibDist', trazo.pie ? 'La longitud' : 'La distancia'); if (v === null) return;
+    const v = leerCuadro('#dibDist', trazo.pie ? 'La longitud' : 'La distancia'); if (v === null) return;
     if (!isFinite(v)) { avisar(trazo.pie ? 'Escribe la longitud de la perpendicular.' : 'Escribe la distancia al extremo.'); return; }
-    if (trazo.pie) { if (leer('#dibZ', 'La cota') !== null) trazo.crearPerpendicular(Math.abs(v)); }
+    if (trazo.pie) { if (leerCuadro('#dibZ', 'La cota') !== null) trazo.crearPerpendicular(Math.abs(v)); }
     else if (!trazo.arrancarA(v)) avisar(`Esa distancia se sale de la línea, que mide ${fmt(trazo.largoBase, 3)} m en planta.`, 'error');
     pintarDibujo();
     return;
   }
-  if (trazo.modificando) { if (vistaValida()) aplicarEscrito(leer); return; }
+  if (trazo.modificando) { if (vistaValida()) aplicarEscrito(); return; }
   if (trazo.modo === 'circ' && trazo.v.length) {
-    const r = leer('#dibDist', 'El radio'); if (r === null) return;
+    const r = leerCuadro('#dibDist', 'El radio'); if (r === null) return;
     if (isFinite(r)) trazo.crearCirculo(Math.abs(r)); else avisar('Escribe el radio del círculo.');
     return;
   }
-  const x = leer('#dibE', 'La E'); if (x === null) return;
-  const y = leer('#dibN', 'La N'); if (y === null) return;
-  const z = leer('#dibZ', 'La cota'); if (z === null) return;
+  const x = leerCuadro('#dibE', 'La E'); if (x === null) return;
+  const y = leerCuadro('#dibN', 'La N'); if (y === null) return;
+  const z = leerCuadro('#dibZ', 'La cota'); if (z === null) return;
   if (!isFinite(x) || !isFinite(y)) { avisar('Escribe la E y la N (la cota puede quedar vacía).'); return; }
   if (!vistaValida()) return;
   if (trazo.marcar(trazo.conCota([x, y, isFinite(z) ? z : cotaSuperficie(x, y)])) === false) return;
@@ -220,10 +219,15 @@ function añadirEscrito() {
 let automatico = ''; // último número puesto por el programa
 /** Pone el número que toca, salvo que se haya escrito otro que aún no se ha usado. */
 export function ponerNumero() {
+  if (numeroPrestado()) return;
   const d = entDibujo()?.dibujo, n = $('#dibNum').value.trim();
   if (n && n !== automatico && !d?.elementos.some((e) => e.t === 'p' && e.n === n)) return;
   $('#dibNum').value = automatico = D.siguienteNumero(d, desde);
 }
+
+/** Con «Editar» abierto se ha abierto otro archivo: el número que toca y los códigos propuestos también cuentan con él. */
+export function archivoAñadido({ a }) { if (trazo?.activo) { desde = Math.max(desde, D.mayorNumero([a])); ponerNumero(); pintarCodigos(); } }
+const contarPuntos = () => { desde = D.mayorNumero(E.archivos.map((x) => x.a)); };
 
 const PASOS = {
   punto: () => 'Pulsa en el sitio del punto o escribe sus coordenadas.',
@@ -285,7 +289,7 @@ export function revisarTrazo() {
 }
 export function clicDibujo(px, py, libre) {
   // un número mal escrito que se vaya a usar se avisa, en vez de tomarlo por vacío
-  const malo = [['#dibZ', 'La cota'], ['#dibDist', trazo.modo === 'circ' ? 'El radio' : 'La longitud']].some(([id, nombre]) => !$(id + 'F').hidden && !(id === '#dibDist' && trazo.modo === 'perp' && !trazo.pie) && leer(id, nombre) === null);
+  const malo = [['#dibZ', 'La cota'], ['#dibDist', trazo.modo === 'circ' ? 'El radio' : 'La longitud']].some(([id, nombre]) => !$(id + 'F').hidden && !(id === '#dibDist' && trazo.modo === 'perp' && !trazo.pie) && leerCuadro(id, nombre) === null);
   if (!malo && vistaValida()) trazo.clic(px, py, libre);
 }
 export const arrastrableDibujo = (px, py) => E.vista.fam !== 'geo' && trazo.mod.arrastrable(px, py);
@@ -293,7 +297,7 @@ export const arrastrableDibujo = (px, py) => E.vista.fam !== 'geo' && trazo.mod.
 export function abrirDibujar() {
   if (medida.activa) cerrarMedida();
   cerrarFicha(); ocuparPanel('dibujar', 'Editar', '#bDibujar');
-  vista = E.vista; desde = D.mayorNumero(E.archivos.map((x) => x.a));
+  vista = E.vista; contarPuntos();
   trazo.activar(); ponerNumero(); pintarCodigos(); pintarDibujo();
   ofrecerCopia();
 }

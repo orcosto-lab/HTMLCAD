@@ -5,11 +5,13 @@
 // (visor/trazo.js), que le da el enganche. Coordenadas absolutas, en el sistema de la vista y en doble precisión.
 import { longitudPlanta, pieEnLinea } from '../nucleo/dibujo.js';
 import { fmt } from '../nucleo/texto.js';
+import { enganchado } from './medir.js';
 
 export const MODOS_MODIFICAR = { mover: 'Mover', vert: 'Vértices', datos: 'Datos', perp: 'Perpendicular', unir: 'Unir', partir: 'Partir', cerrar: 'Cerrar', borrar: 'Borrar' };
 const LINEA = ['linea'], TODO = ['punto', 'linea'], DE_LINEA = new Set(['vert', 'perp', 'unir', 'partir', 'cerrar']);
-const COLOR = '#0b7a3e';
-const enganchado = (p) => p.tipo !== 'libre' && p.tipo !== 'superficie';
+export const COLOR = '#0b7a3e';
+/** Medidas de lo que se está trazando o moviendo ({ d, z, r }: distancia o radio, y cota) como texto. */
+export const textoTramo = ({ d, z, r }, sep = '  ') => (r ? `R: ${fmt(r, 3)}` : `D: ${fmt(d, 3)}`) + (isFinite(z) ? `${sep}Z: ${fmt(z, 3)}` : '');
 const mismaRef = (a, b) => a.ent === b.ent && a.ci === b.ci && a.i === b.i && a.tipo === b.tipo;
 
 export class Modificar {
@@ -17,8 +19,8 @@ export class Modificar {
    * trazo: el Trazo que la contiene. ev: { elegir(px, py, tipos, aviso) → { ref, el, x, y, z, suelta, soloPerp: no se modifica, solo se le sacan perpendiculares } | null (aviso: 'siempre',
    *   'algo' (solo si hay algo que no se puede elegir) o 'nunca'),
    *   propios(ref) → vértices [x, y, …] del dibujo del punto, para no engancharlo a ellos,
-   *   cota() → cota escrita distinta de la que tenía, o undefined,
-   *   mover(sel, destino), vertice(sel, k, p, nuevo), unir(sel, otra), partir(sel, p), cerrar(sel), borrar(sel),
+   *   cota() → cota escrita distinta de la que tenía, o undefined; cotaValida() → false, y avisa, si no es un número,
+   *   mover(sel, destino), vertice(sel, k, p, nuevo), unir(sel, otra), partir(sel, { k: vértice | tramo, p: su pie; sitio: el punto señalado }), cerrar(sel), borrar(sel),
    *   aviso(texto) }. sel = { ref, el (elemento en coordenadas de la vista), suelta: { ref, el } (lo señalado dentro de un
    *   bloque, si se ha elegido el bloque), bloque (con una herramienta que cambia lo señalado, la selección del bloque), base y propios (mover: por dónde se coge), k (vértice cogido) }
    */
@@ -76,7 +78,7 @@ export class Modificar {
   // ---------- sitios de la línea seleccionada ----------
   /** Vértice a menos de la tolerancia del píxel, o -1. */
   verticeEn(px, py) {
-    const P = this.pantalla(), x = this.sel.el.xyz;
+    const P = this.visor.pantallaAbs(), x = this.sel.el.xyz;
     let k = -1, dmin = this.trazo.ev.tol();
     for (let i = 0; i < x.length / 3; i++) {
       const s = P([x[i * 3], x[i * 3 + 1], x[i * 3 + 2]]), d = s ? Math.hypot(s[0] - px, s[1] - py) : Infinity;
@@ -89,11 +91,12 @@ export class Modificar {
     const e = this.ev.elegir(px, py, LINEA, 'nunca');
     if (e && mismaRef(e.ref, this.sel.ref)) return e;
     if (this.visor.es3d) return null;
-    const p = this.pieDe(this.trazo.capturar(px, py, true)?.abs), s = p && this.pantalla()([p.x, p.y, p.z]);
-    return s && Math.hypot(s[0] - px, s[1] - py) < this.trazo.ev.tol() ? p : null;
+    const p = this.pieDe(this.trazo.capturar(px, py, true)?.abs);
+    return p && this.cerca([p.x, p.y, p.z], px, py) ? p : null;
   }
   pieDe(p) { const { xyz, cerrada } = this.sel.el; return p ? pieEnLinea(xyz, cerrada, p[0], p[1]) : null; }
-  pantalla() { const o = this.visor.origen, P = this.visor.matrizPantalla(); return (p) => P(p[0] - o[0], p[1] - o[1], isFinite(p[2]) ? p[2] - o[2] : 0); }
+  /** ¿Está el punto p (o null) a menos de la tolerancia del píxel? */
+  cerca(p, px, py) { const s = p && this.visor.pantallaAbs()(p); return !!s && Math.hypot(s[0] - px, s[1] - py) < this.trazo.ev.tol(); }
   fuera() { this.ev.aviso('Ahí no está la línea seleccionada, que es la resaltada.'); }
 
   // ---------- clics ----------
@@ -109,15 +112,15 @@ export class Modificar {
     else if (m === 'unir') { const e = this.ev.elegir(px, py, LINEA, 'siempre'); if (e) this.ev.unir(this.sel, e); }
   }
   /** ¿Se señala el sitio en que ya está lo cogido? */
-  junto(px, py) { const s = this.pantalla()(this.cogido); return !!s && Math.hypot(s[0] - px, s[1] - py) < this.trazo.ev.tol(); }
+  junto(px, py) { return this.cerca(this.cogido, px, py); }
   /** ¿Se vuelve a pulsar lo cogido, sin engancharse a otra cosa? No es un destino: lo movería lo que se desvíe el dedo. */
   repetido(px, py) { const p = this.junto(px, py) && this.trazo.capturar(px, py, false); return !!p && (!enganchado(p) || this.propio(p.abs)); }
   /** Centro [x, y, z] del arco o círculo seleccionado, o null. */
   centro() { const { el } = this.sel; return el.centro ? [...el.centro, el.xyz[2]] : null; }
   /** Coge la línea seleccionada por el vértice o el sitio que se señala; fuera de ella, también vale como punto base. */
   coger(px, py, libre) {
-    const cen = this.centro(), q = cen && this.pantalla()(cen);
-    if (q && Math.hypot(q[0] - px, q[1] - py) < this.trazo.ev.tol()) { this.poner({ ...this.sel, base: cen }); return; }
+    const cen = this.centro();
+    if (this.cerca(cen, px, py)) { this.poner({ ...this.sel, base: cen }); return; }
     const k = this.verticeEn(px, py), e = k < 0 && this.sitioEn(px, py), c = k < 0 && !e && this.trazo.capturar(px, py, libre);
     if (k < 0 && !e && !c) { this.trazo.sinSitio(); return; }
     this.poner({ ...this.sel, base: k >= 0 ? this.vertice(k) : e ? [e.x, e.y, e.z] : [c.abs[0], c.abs[1], this.pieDe(c.abs)?.z ?? this.sel.el.xyz[2]] });
@@ -132,16 +135,16 @@ export class Modificar {
   }
   partir(px, py, libre) {
     const s = this.sel, { xyz, cerrada } = s.el, k = this.verticeEn(px, py);
-    if (k >= 0) { this.ev.partir(s, { k }); return; }
+    if (k >= 0) { this.ev.partir(s, { k, sitio: this.vertice(k) }); return; }
     const e = this.sitioEn(px, py); if (!e) { this.fuera(); return; }
     // enganchado a algo (p. ej., un punto junto a la línea), por su pie
-    const c = this.trazo.capturar(px, py, libre), p = this.pieDe(c && enganchado(c) ? c.abs : [e.x, e.y]);
+    const c = this.trazo.capturar(px, py, libre), sitio = enganchado(c) ? c.abs : [e.x, e.y, e.z], p = this.pieDe(sitio);
     if (!p) { this.ev.aviso('Esa línea es vertical: solo se puede partir por un vértice.'); return; }
     const L = longitudPlanta(xyz, cerrada);
     if (!cerrada && (p.s < 1e-6 || L - p.s < 1e-6)) { this.ev.aviso('Ahí la línea ya acaba: marca un sitio entre sus extremos.'); return; }
     // el pie puede caer justo en un vértice (por fuera de una esquina)
     const n = xyz.length / 3, v = [p.tramo, (p.tramo + 1) % n].find((i) => Math.hypot(xyz[i * 3] - p.x, xyz[i * 3 + 1] - p.y) < 1e-6);
-    this.ev.partir(s, v !== undefined ? { k: v } : { tramo: p.tramo, p: [p.x, p.y, p.z] });
+    this.ev.partir(s, v !== undefined ? { k: v, sitio } : { tramo: p.tramo, p: [p.x, p.y, p.z], sitio });
   }
 
   // ---------- destino ----------
@@ -149,10 +152,9 @@ export class Modificar {
    * Sitio al que iría lo cogido. Un punto o un vértice toman la cota de aquello a lo que se enganchan; sobre una
    * superficie o en un sitio cualquiera conservan la suya. Una línea entera la conserva siempre. Manda la cota escrita.
    */
-  destino(px, py, libre) {
+  destino(px, py, libre, p = this.trazo.capturar(px, py, libre)) {
     const b = this.cogido;
-    let p = this.trazo.capturar(px, py, libre);
-    if (p && enganchado(p) && this.propio(p.abs)) p = this.trazo.capturar(px, py, true); // no se engancha a sí mismo
+    if (enganchado(p) && this.propio(p.abs)) p = this.trazo.capturar(px, py, true); // no se engancha a sí mismo
     if (!p) return null;
     const z = this.ev.cota(), entera = this.sel.el.t === 'l' && this.sel.k == null;
     return [p.abs[0], p.abs[1], z !== undefined ? z : !entera && enganchado(p) && isFinite(p.abs[2]) ? p.abs[2] : b[2]];
@@ -175,8 +177,7 @@ export class Modificar {
     if (this.visor.es3d || !this.sel || (this.modo !== 'mover' && this.modo !== 'vert')) return false;
     if (this.sel.el.t === 'p') return this.junto(px, py);
     if (this.cogido) return false;
-    if (this.modo === 'mover') { const c = this.centro(), s = c && this.pantalla()(c); if (s && Math.hypot(s[0] - px, s[1] - py) < this.trazo.ev.tol()) return true; }
-    return this.verticeEn(px, py) >= 0 || (this.modo === 'mover' && !!this.sitioEn(px, py));
+    return (this.modo === 'mover' && this.cerca(this.centro(), px, py)) || this.verticeEn(px, py) >= 0 || (this.modo === 'mover' && !!this.sitioEn(px, py));
   }
   arrastrar(px, py) {
     if (this.sel.el.t === 'l') { if (this.modo === 'mover') this.coger(px, py); else this.clicVertice(px, py); }
@@ -186,18 +187,21 @@ export class Modificar {
   soltar(px, py, libre) {
     if (!this.arrastre) return;
     this.arrastre = false;
-    const d = px == null ? null : this.destino(px, py, libre);
+    const d = px == null || !this.ev.cotaValida() ? null : this.destino(px, py, libre);
     if (d) this.soltarEn(d); else this.soltarCogido();
   }
 
   // ---------- cursor y dibujo provisional ----------
+  /** El cursor se mueve; false si no hay nada que volver a pintar. */
   mover(px, py, libre) {
+    const habia = !!(this.trazo.marca || this.cursor);
     this.trazo.marca = this.cursor = null;
-    if (!this.cogido) return;
+    if (!this.cogido) return habia;
     const p = this.trazo.capturar(px, py, libre);
-    this.trazo.marca = p && enganchado(p) && !this.propio(p.abs) ? p.abs : null;
-    this.cursor = this.destino(px, py, libre);
+    this.trazo.marca = enganchado(p) && !this.propio(p.abs) ? p.abs : null;
+    this.cursor = this.destino(px, py, libre, p);
     this.trazo.ev.cambio();
+    return true;
   }
   /** Desplazamiento que se ve: { d: en planta, z: cota que queda }, o null. */
   desplazamiento() { const b = this.cogido, c = this.cursor; return b && c ? { d: Math.hypot(c[0] - b[0], c[1] - b[1]), z: c[2] } : null; }

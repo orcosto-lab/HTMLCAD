@@ -16,7 +16,7 @@ import { cerrarFicha, elegirArchivo, elegirCapa } from './seleccion.js';
 import { cerrarHoja, hoja } from './edicion.js';
 import { gps } from './gps.js';
 import { olvidar } from './cambios.js';
-import { dibujoCerrado, revisarTrazo, trazo } from './dibujo.js';
+import { archivoAñadido, dibujoCerrado, revisarTrazo, trazo } from './dibujo.js';
 import { soltarElegido } from './modificar.js';
 
 /** Caja de los datos sin los elementos sueltos lejanos (ver nucleo/encuadre.js): [xmin, ymin, zmin, xmax, ymax, zmax] */
@@ -92,6 +92,7 @@ export function revisarVista() {
 export function añadirArchivo(a, ajustar = true) {
   const ent = { id: E.sig++, a };
   E.archivos.push(ent);
+  archivoAñadido(ent);
   if (revisarVista() || E.archivos.length === 1) { reconstruir(ajustar); return ent; }
   // ¿está muy lejos del origen actual? (precisión de float32): entonces se recoloca todo
   const b = cajaVista(ent);

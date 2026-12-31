@@ -3,6 +3,7 @@
 // puntos COGO de Civil 3D (op.cogo); líneas → POLYLINE 3D si tienen cota y LWPOLYLINE si no; arcos y círculos → ARC y CIRCLE; polígonos → las mismas,
 // cerradas; textos → TEXT; superficies → 3DFACE.
 import { hexAAci } from '../nucleo/aci.js';
+import { normalizar } from '../nucleo/angulos.js';
 import { recuento } from '../nucleo/modelo.js';
 import { enUnaLinea } from '../nucleo/texto.js';
 import { UNIDADES } from '../nucleo/unidades.js';
@@ -144,7 +145,7 @@ export function prepararDwg(capas, op = {}) {
       elemento(2, capa); b.u8((cerrada ? 1 : 0) | (tresD ? 2 : 0)); b.u32(a.length / 3);
       for (let i = 0; i < a.length; i += 3) b.f64(z0(a[i]), z0(a[i + 1]), isFinite(a[i + 2]) ? a[i + 2] : sinZ);
     },
-    arco(capa, a, z, esCirculo) { elemento(esCirculo ? 7 : 8, capa); b.f64(a.cx, a.cy, z0(z), a.r); if (!esCirculo) b.f64(a.a0 % (2 * Math.PI), a.a1 % (2 * Math.PI)); },
+    arco(capa, a, z, esCirculo) { elemento(esCirculo ? 7 : 8, capa); b.f64(a.cx, a.cy, z0(z), a.r); if (!esCirculo) b.f64(normalizar(a.a0), normalizar(a.a1)); },
     texto(capa, x, y, z, alt, giro, s) { elemento(3, capa); b.f64(z0(x), z0(y), z0(z), alt, giro || 0); b.texto(s); },
     cara(capa, p) { elemento(5, capa); for (const q of p) b.f64(z0(q[0]), z0(q[1]), z0(q[2])); },
   });

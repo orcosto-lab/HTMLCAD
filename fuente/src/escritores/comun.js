@@ -1,6 +1,6 @@
 // Preparación común para exportar: capas elegidas, pasadas al sistema de destino.
 import { esConocido, etiqueta, iguales, metrosAUnidades, transformador } from '../nucleo/crs.js';
-import { codigoDe, numeroDe, transformarCapa } from '../nucleo/modelo.js';
+import { CAMPOS_CODIGO, codigoDe, numeroDe, transformarCapa } from '../nucleo/modelo.js';
 import { nombreUnidades, UNIDADES } from '../nucleo/unidades.js';
 
 /**
@@ -29,6 +29,25 @@ export function quitarDibujos(capas) {
     const vacia = !n.puntos.xyz.length && !n.lineas.length && !n.textos.length && !n.poligonos.length && !n.tin && !n.malla;
     return vacia && (c.lineas.length || c.textos.length) ? [] : [n];
   });
+}
+
+/**
+ * Qué datos de las capas de un archivo no llegarían al exportado con estas opciones (las del cuadro de exportar), como lista
+ * de textos en plural. transforma: se pasa a otro sistema. No cuenta el dibujo que los puntos COGO traen aparte.
+ */
+export function datosPerdidos(capas, o, transforma = false) {
+  const cad = o.fmt === 'dxf' || o.fmt === 'dwg', completo = cad && (o.bloques || (o.fmt === 'dwg' && o.cogo)), falta = [];
+  const puntos = (f) => capas.some((c) => c.puntos.attr?.some((at) => at && f(at, c)));
+  // en un CAD el código se conserva también si es el nombre de su capa
+  const suelto = (at, c) => { const k = CAMPOS_CODIGO.map((q) => at[q]).find((v) => v != null && v !== ''); return k !== undefined && String(k) !== c.nombre; };
+  const lineas = (f) => capas.some((c) => c.lineas.some((l) => f(l, c)));
+  if (cad && !completo && !o.numeros && puntos((at) => numeroDe(at) !== '')) falta.push('los números de los puntos');
+  if (cad && !completo && !o.codigos && !o.capaCodigo && puntos(suelto)) falta.push('los códigos de los puntos');
+  if ((cad || o.fmt === 'landxml') && lineas((l, c) => l.attr && suelto(l.attr, c))) falta.push('los códigos de las líneas');
+  if (o.fmt === 'landxml' && capas.some((c) => c.textos.some((t) => !t.attr?.clase))) falta.push('los textos');
+  if (!cad && o.fmt !== 'landxml' && capas.some((c) => c.tin)) falta.push('las superficies');
+  if ((!cad || transforma) && lineas((l) => l.arco)) falta.push('los arcos ni los círculos, que salen como polilíneas');
+  return falta;
 }
 
 /**
