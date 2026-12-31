@@ -142,22 +142,62 @@ export function leerNodoPuntos(u8, numbits, nCogo, op = {}) {
 /** Números de punto para un aviso: los primeros y cuántos más. */
 export const lista = (nums, max = 10) => nums.slice(0, max).join(', ') + (nums.length > max ? ` y ${nums.length - max} más` : '');
 
+const MAX_PUNTO = 2 ** 24; // un número de punto; en bits cualesquiera casi nunca salen varios así seguidos
+/** Los n números distintos que hay desde la posición j, o null. */
+function numerosEn(b, j, n) {
+  const m = new Set();
+  for (let k = 0; k < n; k++) { const v = b.entero(j + 32 * k, 4); if (v < 1 || v > MAX_PUNTO || m.has(v)) return null; m.add(v); }
+  return [...m];
+}
+
+/**
+ * Lista de números de un grupo cuyo recuento está en la posición i, si la sigue lo que debe: 2 bits a 0, BD 0 y la extensión de
+ * sus puntos (mínimos y máximos; 1e20 y -1e20 si no tiene ninguno, y -1e20 en la cota de los que no la tienen). null si no.
+ * dudosa: no se sabe si ahí hay una lista; con ceros en la extensión pueden ser bits cualesquiera.
+ */
+function listaEn(b, i, dudosa) {
+  const [n, j] = b.BL(i);
+  let k = j + 32 * n;
+  if (n === null || k + 16 > b.n || b.num(k, 4) !== 0b0010) return null;
+  k += 4;
+  const v = [];
+  while (v.length < 6) { const [d, s] = b.BD(k); if (d === null || s > b.n || !Number.isFinite(d)) return null; v.push(d); k = s; }
+  if (n === 0) return v.every((d, q) => d === (q < 3 ? 1e20 : -1e20)) ? [] : null;
+  const planta = [v[0], v[1], v[3], v[4]], total = v[0] === 1e20 && v[3] === -1e20; // el grupo de todos los puntos no lleva extensión
+  if (!total && (v[0] > v[3] || v[1] > v[4] || planta.some((d) => Math.abs(d) > 1e9 || (dudosa && Math.abs(d) < 1e-3)))) return null;
+  return numerosEn(b, j, n);
+}
+
+const CABECERA = 0b001011111000000100; // BS 0x04BE, la versión con que empiezan los objetos de Civil 3D
+
+/** Números de los puntos de un grupo por su sitio exacto, también si no tiene ninguno o solo uno; null si no se encuentra. */
+function listaExacta(b) {
+  // forma habitual en 2007 y posteriores: BS versión, BL identificador, dos BL 0, un BL 0 en un octeto, 5 bits, 100000 y BL orden
+  if (b.num(0, 18) === CABECERA) {
+    const i = b.BL(18)[1];
+    if (b.num(i, 14) === 0b10100100000000 && b.num(i + 19, 6) === 0b100000) { const r = listaEn(b, b.BL(i + 25)[1], false); if (r) return r; }
+  }
+  // con ajustes propios del grupo, o con los textos entre los datos (antes de 2007), la cabecera no tiene un tamaño fijo
+  for (let i = 18; i < Math.min(b.n - 100, 2000); i++) { const r = listaEn(b, i, true); if (r) return r; }
+  return null;
+}
+
 /**
  * Números de los puntos de un AECC_POINT_PG: BL recuento y un RL (32 bits) por punto, tras una cabecera de tamaño variable.
- * Se toma la lista más larga de números distintos que cuadra con su recuento: las demás son trozos suyos o casualidades.
- * Los puntos que ya no están en el dibujo no se devuelven. null si no se encuentra, si falta más de la mitad (no se puede dar
- * por buena) o si el grupo está vacío o tiene un solo punto (no se distingue de otros datos).
+ * Se busca por lo que la sigue (listaExacta) y, si no aparece, se toma la lista más larga de números distintos que
+ * cuadra con su recuento: las demás son trozos suyos o casualidades. En ese caso no se reconocen los grupos vacíos o de un solo
+ * punto, ni los que han perdido más de la mitad. Los puntos que ya no están en el dibujo no se devuelven. null si no se encuentra.
  * @param {Set<number>} numeros los de todos los puntos del dibujo
  */
 export function leerMiembrosGrupo(u8, numbits, numeros) {
-  const b = new Bits(u8, numbits), MAX = 2 ** 24; // un número de punto; en bits cualesquiera casi nunca salen varios así seguidos
+  const b = new Bits(u8, numbits);
+  const exactos = listaExacta(b), estan = exactos?.filter((v) => numeros.has(v));
+  if (exactos && (!exactos.length || estan.length)) return estan;
   let mejor = [];
   for (let i = 40; i < numbits - 66; i++) {
     const [n, j] = b.BL(i);
     if (!(n > 1) || n <= mejor.length || j + 32 * n > numbits) continue;
-    const m = new Set();
-    for (let k = 0; k < n; k++) { const v = b.entero(j + 32 * k, 4); if (v < 1 || v > MAX || m.has(v)) break; m.add(v); }
-    if (m.size === n) mejor = [...m];
+    mejor = numerosEn(b, j, n) ?? mejor;
   }
   const quedan = mejor.filter((v) => numeros.has(v));
   return quedan.length > 1 && quedan.length >= mejor.length / 2 ? quedan : null;
@@ -178,10 +218,32 @@ export const esGrupoTotal = (u8, numbits, op = {}) => !!buscarTexto(u8, numbits,
 /** Nombre del grupo en su AECC_QUERY_STATEMENT, cuyo primer texto es «Consulta de grupo de puntos - NOMBRE» (según el idioma de Civil 3D). */
 export const nombreDeConsulta = (u8, numbits, op = {}) => buscarTexto(u8, numbits, op, /^\p{L}[\p{L}\p{M} .'’-]{5,}? - (.+)$/u)?.[1] ?? null;
 
-/** Handle de la consulta de un grupo, entre los de todas las consultas, o null. */
-export function consultaDeGrupo(u8, numbits, handle, consultas) {
-  const es = (h) => consultas.has(h);
-  return referencias(new Bits(u8, numbits), handle, (refs) => refs.filter(es).length === 1)?.find(es) ?? null;
+/**
+ * Patrones de descripción de la consulta de un grupo («CP*», «BORDILLO»…), o null si es de otra clase (números, cotas,
+ * exclusiones, a medida, distinguiendo mayúsculas) o el DWG es anterior a 2007. En su flujo de textos van el título, uno vacío,
+ * los valores y los nodos. En sus datos: BS versión, BL identificador, dos BL 0, 5 bits (01000), BL cuántos valores, 7 bits a 0
+ * y los nodos, que empiezan por 3 bits y un octeto: 3 y 0x50, descripción original; 4 y 0x50, descripción completa.
+ * completa: si se admite la completa, que solo es igual a la otra si el dibujo no tiene claves de descripción.
+ */
+export function patronesDeConsulta(u8, numbits, op = {}, completa = false) {
+  const b = new Bits(u8, numbits);
+  if (!op.utf16 || b.num(0, 18) !== CABECERA) return null;
+  const i = b.BL(18)[1], j = b.BL(i + 9)[1], campo = b.num(j + 7, 3);
+  if (b.num(i, 9) !== 0b101001000 || b.num(j, 7) !== 0 || b.num(j + 10, 8) !== 0x50 || !(campo === 3 || (completa && campo === 4))) return null;
+  const t = flujoTextos(b), ini = t?.findIndex((s) => s.startsWith('AeccQueryNode')) ?? -1;
+  if (ini < 3 || t.slice(ini).some((s) => /^AeccQueryNode/.test(s) && !/^AeccQueryNode(PARENS|OR|EQ|ATTRID|CONST)$/.test(s))) return null;
+  return t.slice(2, ini);
+}
+
+/**
+ * Handle de la consulta de un grupo, entre los de todas las consultas, o null. Las últimas referencias de un grupo son: consulta,
+ * AECC_POINT_NODE, AECC_POINT_GROUP_NODE, ajustes y dos vacías. nodos: handles de los AECC_POINT_NODE; con ellos no se confunde
+ * con la de otro grupo aunque haya muchas seguidas.
+ */
+export function consultaDeGrupo(u8, numbits, handle, consultas, nodos = null) {
+  const b = new Bits(u8, numbits), es = (h) => consultas.has(h);
+  const exacta = nodos && referencias(b, handle, (r) => r.length >= 6 && es(r.at(-6)) && nodos.has(r.at(-5)));
+  return exacta ? exacta.at(-6) : referencias(b, handle, (refs) => refs.filter(es).length === 1)?.find(es) ?? null;
 }
 
 /** Número de punto que guarda cada entidad AECC_COGO_POINT (BL en el bit 18 de sus bits propios). */

@@ -25,11 +25,11 @@ export async function exportar() {
   const base = E.archivos.length === 1 ? E.archivos[0].a.nombre.replace(/\.[^.]*$/, '') : 'htmlcad';
   const archivos = E.archivos.map((x) => x.a), exportable = (c) => (c.visible || c === sel?.capa) && !c.imagen;
   const unidades = unidadesDudosas(archivos, exportable, E.vista).map(nombreUnidades).join(', ');
-  const o = await pedirExportacion({ nombre: base, unidades, haySeleccion: !!sel, nombreSeleccion: sel?.capa.nombre, crsVista: E.vista, nVisibles, es3d: visor.es3d });
+  const o = await pedirExportacion({ nombre: base, unidades, haySeleccion: !!sel, nombreSeleccion: sel?.capa.nombre, crsVista: E.vista, nVisibles, es3d: visor.es3d, hayGrupos: archivos.some((a) => a.meta?.grupos?.length && a.capas.some(exportable)) });
   if (!o) return;
   try {
     const F = FORMATOS[o.fmt];
-    let r, enteros = [], quedan = [], capas = [], avisos = [], tol = 0.001, insunits, porMetro, porMetroZ;
+    let r, enteros = [], quedan = [], capas = [], avisos = [], tol = 0.001, insunits, porMetro, porMetroZ, grupos;
     if (F.vista) r = await exportarVista(o);
     else {
       // las ortofotos son solo fondo: no se exportan
@@ -38,7 +38,7 @@ export async function exportar() {
       if (o.fmt !== 'csv') { const s = separarIncompletos(E.archivos.filter((x) => x.a.capas.every(filtro)), o, E.vista); enteros = versiones(s.bien); ({ avisos: quedan } = s); }
       // el aspa y los textos que un punto COGO trae dibujados solo hacen falta si sale como punto normal en un DXF o un DWG
       const puntoNormal = !o.bloques && (o.fmt === 'dxf' || (o.fmt === 'dwg' && !o.cogo));
-      ({ capas, avisos, insunits, porMetro, porMetroZ } = prepararCapas(archivos, filtro, o.crs, E.vista, { enMetros: o.enMetros, sinDibujos: !puntoNormal }));
+      ({ capas, avisos, insunits, porMetro, porMetroZ, grupos } = prepararCapas(archivos, filtro, o.crs, E.vista, { enMetros: o.enMetros, sinDibujos: !puntoNormal }));
       if (!capas.length) throw new Error('No hay capas que exportar (¿están todas ocultas? Las ortofotos no se exportan).');
       // tolerancia de puntos duplicados y de líneas a la capa de su código: en mm, pasada a las unidades del dibujo
       tol = o.tolerancia / 1000 * porMetro;
@@ -61,7 +61,7 @@ export async function exportar() {
       const op = { decimales: Math.max(3, 3 + Math.ceil(-Math.log10(porMetro))), numeros: o.numeros, codigos: o.codigos, cotas: o.cotas, altura: o.altura * porMetro, bloques: o.bloques, capaCodigo: o.capaCodigo, tolerancia: tol };
       if (o.fmt === 'dxf') r = escribirDxf(capas, op);
       else {
-        const { datos, cuenta, avisos: av } = prepararDwg(capas, { ...op, cogo: o.cogo, estiloCogo: escalarEstilo(o.estiloCogo, porMetro), insunits });
+        const { datos, cuenta, avisos: av } = prepararDwg(capas, { ...op, cogo: o.cogo, grupoCodigo: o.grupoCodigo, grupos: o.gruposOrigen ? grupos : null, estiloCogo: escalarEstilo(o.estiloCogo, porMetro), insunits });
         avisar('Preparando el DWG…');
         r = { bytes: await guardarDwg(datos), cuenta, avisos: av };
       }

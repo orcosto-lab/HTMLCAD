@@ -4,7 +4,7 @@
 //! en `salida()`. El dibujo es binario, con los números en little-endian; `texto` es u32 longitud + UTF-8:
 //!
 //! ```text
-//! u32 versión (5), u8 unidades (INSUNITS: 6 metros), f64 altura de texto, 4 × f64 extensión (xmín, ymín, xmáx, ymáx)
+//! u32 versión (6), u8 unidades (INSUNITS: 6 metros), f64 altura de texto, 4 × f64 extensión (xmín, ymín, xmáx, ymáx)
 //! u32 capas (la 0 no va: es siempre la primera), capas × { texto nombre, u8 color ACI (0: el RGB), u8 r, u8 g, u8 b }
 //! u8 bloque PUNTO, [f64 brazo, f64 x de los textos, 3 × { f64 y, u8 visible }]         (número, cota y código)
 //! u8 puntos COGO, [texto nombre, f64 altura, f64 aspa, f64 desfase en X, f64 hueco, 3 × u8 visible, u8 dibujo]
@@ -18,9 +18,11 @@
 //!   6 COGO:      u32 número, 3 × f64 (cota NaN: sin cota), texto descripción, texto nombre
 //!   7 círculo:   3 × f64 centro, f64 radio
 //!   8 arco:      3 × f64 centro, f64 radio, f64 inicio, f64 fin (radianes, en sentido antihorario)
+//!   9 grupo:     texto nombre, u8 regla y u32 cuántos: 1, textos (patrones de la descripción, con * y ?); 2, u32 (números de punto).
+//!                Es un grupo de puntos de Civil 3D; su capa no se usa
 //! ```
 use acadrust::classes::aec::civil::create::{add_cogo_points, NO_ELEVATION};
-use acadrust::classes::aec::civil::set_cogo_point_names;
+use acadrust::classes::aec::civil::{add_point_group_query, set_cogo_point_names, PointQuery};
 use acadrust::entities::{
     Arc, AttributeDefinition, AttributeEntity, Block, BlockEnd, Circle, EntityType, Face3D, Insert, Line, LwPolyline, Point, Polyline3D,
     Text,
@@ -127,7 +129,7 @@ fn crear_bloque(d: &mut CadDocument, brazo: f64, m: &Marca, altura: f64) -> R<()
 
 fn dibujo(datos: &[u8]) -> R<Vec<u8>> {
     let mut l = Lector { b: datos, i: 0 };
-    if l.u32()? != 5 {
+    if l.u32()? != 6 {
         return Err("Versión del dibujo desconocida".into());
     }
     let mut d = CadDocument::with_version(DxfVersion::AC1032);
@@ -185,7 +187,7 @@ fn dibujo(datos: &[u8]) -> R<Vec<u8>> {
         None
     };
 
-    let (mut cogo, mut capa_cogo, mut nombres) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut cogo, mut capa_cogo, mut nombres, mut grupos) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     while l.i < l.b.len() {
         let tipo = l.u8()?;
         let nc = l.u32()? as usize;
@@ -241,6 +243,18 @@ fn dibujo(datos: &[u8]) -> R<Vec<u8>> {
             }
             7 => EntityType::Circle(Circle::from_center_radius(l.v3()?, l.f64()?)),
             8 => EntityType::Arc(Arc::from_center_radius_angles(l.v3()?, l.f64()?, l.f64()?, l.f64()?)),
+            9 => {
+                let (nombre, regla, n) = (l.texto()?, l.u8()?, l.u32()?);
+                grupos.push((
+                    nombre,
+                    match regla {
+                        1 => PointQuery::RawDescription((0..n).map(|_| l.texto().map(String::from)).collect::<R<_>>()?),
+                        2 => PointQuery::Numbers((0..n).map(|_| l.u32()).collect::<R<_>>()?),
+                        _ => return Err("Regla de grupo desconocida".into()),
+                    },
+                ));
+                continue;
+            }
             _ => return Err("Elemento desconocido".into()),
         };
         poner(&mut d, e, c)?;
@@ -253,6 +267,10 @@ fn dibujo(datos: &[u8]) -> R<Vec<u8>> {
         let metrico = !matches!(d.header.insertion_units, 1 | 2 | 3 | 10 | 21);
         let estilo = estilo.as_ref().ok_or("Falta el estilo de los puntos COGO")?;
         estilo::crear(&mut d, estilo, metrico)?;
+        // los grupos, antes que los puntos: así acadrust reparte los puntos una sola vez, y no una por grupo
+        for (nombre, regla) in &grupos {
+            add_point_group_query(&mut d, nombre, None, regla).map_err(|e| format!("grupo «{nombre}»: {e}"))?;
+        }
         let handles = add_cogo_points(&mut d, &cogo, None).map_err(err)?;
         let con_nombre: Vec<_> = handles.iter().zip(&nombres).filter(|(_, n)| !n.is_empty()).map(|(h, n)| (*h, Some(*n))).collect();
         set_cogo_point_names(&mut d, &con_nombre).map_err(err)?;

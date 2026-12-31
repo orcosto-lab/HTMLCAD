@@ -52,7 +52,10 @@ Herramienta: LibreDWG 0.13.3 nativo, `dwgread -O JSON` (campo unknown_bits de ob
 - El nombre está en la consulta del grupo (AECC_QUERY_STATEMENT). El grupo apunta a ella en sus referencias, que ocupan el final del objeto: dueño, estilo de etiqueta, estilo de punto, **consulta**, AECC_POINT_NODE, AECC_POINT_GROUP_NODE… (igual en los tres dibujos). Su primer texto es «Consulta de grupo de puntos - NOMBRE».
 - Verificado con Civil 3D: el dibujo C tiene los grupos «Superficie» y «_Todos los puntos». Leídos también en civil3d_prueba.dwg y en el dibujo D (2004).
 - El recuento no tiene posición fija: se toma la lista más larga de números distintos que cuadra con su recuento, y se quitan los que ya no están en el dibujo.
-- Sin probar: grupos renombrados después de crearse, vacíos o de un solo punto (no se leen), y Civil 3D en otro idioma.
+- Sin probar: grupos renombrados después de crearse y Civil 3D en otro idioma.
+- V0.11.0 (31/12/2026): en los que escriben las versiones recientes de Civil 3D, a la lista le siguen 2 bits a 0, BD 0 y la extensión de sus puntos (3 BD mínimos y 3 BD máximos; 1e20 y -1e20 si está vacío). Con eso se localiza la lista exacta, también con uno o ningún punto. Si no aparece, se usa lo de antes.
+- Las últimas referencias son siempre consulta, AECC_POINT_NODE, AECC_POINT_GROUP_NODE, ajustes y dos vacías. Buscar solo «la que es una consulta» confundía grupos cuando hay muchas seguidas.
+- La regla: en 2007 y posteriores, los textos de la consulta son título, uno vacío, los valores («CP*», «R»…) y los nodos (`AeccQueryNodePARENS`, `…OR`, `…EQ`, `…ATTRID`, `…CONST`; otros en las reglas con exclusiones, tramos o a medida). HTMLCAD da la regla por buena si, aplicada a las descripciones, da los miembros guardados. Visto en el dibujo C: «Superficie» es `CP*, R, P, V, BIO`, con 296 puntos.
 
 ## Validación en HTMLCAD (V0.4.5)
 - Un registro solo vale si sus 16 primeros bits tras el número son la marca `0000100000000001` (vista en los 5 DWG), sus coordenadas son finitas y su número no se repite. Si falla uno, el nodo no se usa y los puntos se reconstruyen desde su dibujo.

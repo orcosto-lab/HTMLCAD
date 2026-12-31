@@ -22,8 +22,8 @@ const TEXTOS_COGO = [['exCgNum', 'numero', 'Número'], ['exCgCota', 'cota', 'Cot
 const MEDIDAS_COGO = [['exCgAlt', 'altura', 'Altura de la etiqueta', 0.01, 0.05], ['exCgAspa', 'aspa', 'Tamaño del aspa', 0.01, 0.05],
   ['exCgDes', 'desfase', 'Separación entre el aspa y el texto', 0, 0.01], ['exCgHue', 'hueco', 'Hueco entre textos', 0, 0.01]];
 
-/** Devuelve una promesa con las opciones elegidas o null. unidades: las que dicen tener los datos, si hay que confirmarlas. */
-export function pedirExportacion({ nombre, unidades, haySeleccion, nombreSeleccion, crsVista, nVisibles, es3d }) {
+/** Devuelve una promesa con las opciones elegidas o null. unidades: las que dicen tener los datos, si hay que confirmarlas. hayGrupos: si alguno trae grupos de puntos de Civil 3D. */
+export function pedirExportacion({ nombre, unidades, haySeleccion, nombreSeleccion, crsVista, nVisibles, es3d, hayGrupos }) {
   return new Promise((resolver) => {
     const pref = leerPref('exportar', {});
     const d = dialogo(`<h2>Exportar</h2>
@@ -60,6 +60,8 @@ export function pedirExportacion({ nombre, unidades, haySeleccion, nombreSelecci
         <label class="chk" data-nocogo><input type="checkbox" id="exCota"> Texto con la cota</label>
         <label class="chk" data-nocogo><input type="checkbox" id="exBlq"> Puntos como bloque (aspa con número, cota y código)</label>
         <label class="chk"><input type="checkbox" id="exCapCod"> Una capa por código (puntos y sus líneas)</label>
+        <label class="chk" data-cogo><input type="checkbox" id="exGruCod" checked> Un grupo de puntos de Civil 3D por código</label>
+        <label class="chk" data-cogo${hayGrupos ? '' : '="no"'}><input type="checkbox" id="exGruOri" checked> Conservar los grupos de puntos que ya hay</label>
         <label>Altura de texto (m) <input id="exAlt" type="number" min="0.01" step="0.1" value="0.5" style="width:6em"></label>
       </div>
       <div id="exCogoE"><h3>Estilo de los puntos COGO</h3><div class="rejilla">
@@ -85,7 +87,7 @@ export function pedirExportacion({ nombre, unidades, haySeleccion, nombreSelecci
     const set = (id, v) => { if (v !== undefined) { const el = s(id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; } };
     set('#exFmt', pref.fmt); set('#exOrden', pref.orden); set('#exSep', pref.sep); set('#exDec', pref.dec); set('#exDecs', pref.decimales);
     set('#exCod', pref.cod); set('#exCab', pref.cabecera); set('#exNum', pref.numeros); set('#exCodT', pref.codigos); set('#exAlt', pref.altura);
-    set('#exCota', pref.cotas); set('#exBlq', pref.bloques); set('#exCapCod', pref.capaCodigo); set('#exUnir', pref.unir); set('#exCogo', pref.cogo); set('#exTol', pref.tolerancia);
+    set('#exCota', pref.cotas); set('#exBlq', pref.bloques); set('#exCapCod', pref.capaCodigo); set('#exUnir', pref.unir); set('#exCogo', pref.cogo); set('#exGruCod', pref.grupoCodigo); set('#exGruOri', pref.gruposOrigen); set('#exTol', pref.tolerancia);
     set('#exEsc', pref.escala); set('#exK', pref.k);
     const cg = { ...ESTILO_COGO, ...pref.estiloCogo };
     set('#exCgNom', cg.nombre);
@@ -99,6 +101,7 @@ export function pedirExportacion({ nombre, unidades, haySeleccion, nombreSelecci
       const cogo = f === 'dwg' && s('#exCogo').checked;
       s('#exCogoL').hidden = f !== 'dwg'; s('#exCogoE').hidden = !cogo;
       d.querySelectorAll('[data-nocogo]').forEach((x) => { x.hidden = cogo; });
+      d.querySelectorAll('[data-cogo]').forEach((x) => { x.hidden = !cogo || x.dataset.cogo === 'no'; });
       s('#exCsv').hidden = f !== 'csv'; s('#exDxf').hidden = f !== 'dxf' && f !== 'dwg'; s('#exSvg').hidden = f !== 'svg'; s('#exPng').hidden = f !== 'png';
     };
     s('#exFmt').onchange = ajustar; s('#exCogo').onchange = ajustar; ajustar();
@@ -112,7 +115,7 @@ export function pedirExportacion({ nombre, unidades, haySeleccion, nombreSelecci
         orden: s('#exOrden').value, sep: s('#exSep').value, dec: s('#exDec').value, decimales: Math.max(0, Math.min(9, +s('#exDecs').value || 0)),
         cod: s('#exCod').value, cabecera: s('#exCab').checked, vertices: s('#exVert').checked, renumerar: s('#exRen').checked,
         numeros: s('#exNum').checked, codigos: s('#exCodT').checked, cotas: s('#exCota').checked, altura: +s('#exAlt').value || 0.5,
-        bloques: s('#exBlq').checked, cogo: s('#exCogo').checked, capaCodigo: s('#exCapCod').checked, unir: s('#exUnir').checked, tolerancia: +s('#exTol').value || 1,
+        bloques: s('#exBlq').checked, cogo: s('#exCogo').checked, capaCodigo: s('#exCapCod').checked, grupoCodigo: s('#exGruCod').checked, gruposOrigen: s('#exGruOri').checked, unir: s('#exUnir').checked, tolerancia: +s('#exTol').value || 1,
         estiloCogo: { nombre: s('#exCgNom').value.trim() || ESTILO_COGO.nombre,
           ...Object.fromEntries(TEXTOS_COGO.map(([id, k]) => [k, s('#' + id).checked])),
           ...Object.fromEntries(MEDIDAS_COGO.map(([id, k, , min]) => { const v = s('#' + id).value; return [k, v !== '' && +v >= min ? +v : ESTILO_COGO[k]]; })) },

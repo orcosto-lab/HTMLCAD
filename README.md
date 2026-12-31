@@ -12,7 +12,7 @@ Los archivos se leen en tu dispositivo y no se suben a ningún sitio. Solo los m
 
 - **Abre** DWG (2000 a 2018), DXF, LandXML, puntos en TXT o CSV, Shapefile, GML de Catastro, MDT en ASC y GeoTIFF, ortofotos GeoTIFF, GeoJSON, KML/KMZ y GPX.
 - **Lee datos de Civil 3D** guardados en el DWG: puntos COGO con su número y descripción, grupos de puntos y superficies TIN.
-- **Exporta** a DWG 2018, con los puntos normales o como puntos COGO de Civil 3D, y a DXF, LandXML, Shapefile, KMZ, GeoJSON, puntos en texto, SVG y PNG.
+- **Exporta** a DWG 2018, con los puntos normales o como puntos COGO de Civil 3D con sus grupos de puntos, y a DXF, LandXML, Shapefile, KMZ, GeoJSON, puntos en texto, SVG y PNG.
 - **Mide** distancias, polilíneas, áreas y ángulos, en cuadrícula y sobre el elipsoide.
 - **Edita puntos** en una hoja de cálculo enlazada con el dibujo.
 - **Saca curvas de nivel** de cualquier superficie.

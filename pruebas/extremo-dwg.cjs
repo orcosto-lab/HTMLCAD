@@ -76,6 +76,8 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     const op1 = await H(() => [document.querySelector('#exCogoL').hidden, document.querySelector('#exNum').closest('label').hidden, document.querySelector('#exCogoE').hidden]);
     await page.check('#exCogo');
     const op2 = await H(() => [document.querySelector('#exCogoE').hidden, document.querySelector('#exNum').closest('label').hidden, document.querySelector('#exBlq').closest('label').hidden, ...['#exCgNom', '#exCgAlt', '#exCgAspa', '#exCgDes', '#exCgHue'].map((q) => document.querySelector(q).value), document.querySelector('#exCgCota').checked]);
+    const gr = await H(() => ['#exGruCod', '#exGruOri'].map((q) => { const x = document.querySelector(q); return [x.checked, x.closest('label').hidden].join(); }));
+    ok(gr.join('/') === 'true,false/true,false', `Con puntos COGO salen las dos casillas de los grupos de puntos, marcadas (${gr.join('/')})`);
     await foto('27-exportar-dwg');
     ok(op1.join() === 'false,false,true' && op2.join() === 'false,true,true,Topografia,0.3,0.3,0.05,0.01,true', `Exportar a DWG: con puntos COGO sale su estilo en vez de los textos y el bloque (${op2.join()})`);
     const [desc] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('dialog[open] #exOk')]);
@@ -83,8 +85,8 @@ const ok = (cond, txt) => { console.log((cond ? '  ✔ ' : '  ✘ ') + txt); if 
     await desc.saveAs(guardado);
     const antes = await H(() => window.__htmlcad.E.archivos[0].a.capas.find((c) => c.nombre === 'Puntos COGO').puntos.attr.map((p) => p.punto + p.codigo).join());
     await abrirYEsperar(guardado, 2, 60000);
-    const vuelta = await H(() => { const a = window.__htmlcad.E.archivos[1].a; return { f: a.formato, p: a.capas.find((c) => c.nombre === 'Puntos COGO')?.puntos.attr.map((p) => p.punto + p.codigo).join(), capas: a.capas.map((c) => c.nombre) }; });
-    ok(desc.suggestedFilename() === 'civil3d_prueba.dwg' && vuelta.f === 'DWG 2018' && vuelta.p === antes && vuelta.capas.includes('C-EJE'), `DWG guardado y vuelto a abrir: ${vuelta.f}, los mismos 25 puntos COGO y las capas ${vuelta.capas.join(', ')}`);
+    const vuelta = await H(() => { const a = window.__htmlcad.E.archivos[1].a; return { f: a.formato, p: a.capas.find((c) => c.nombre === 'Puntos COGO')?.puntos.attr.map((p) => p.punto + p.codigo).join(), capas: a.capas.map((c) => c.nombre), g: a.meta.grupos?.map((q) => q.nombre + q.numeros.length).join() }; });
+    ok(desc.suggestedFilename() === 'civil3d_prueba.dwg' && vuelta.f === 'DWG 2018' && vuelta.p === antes && vuelta.capas.includes('C-EJE') && vuelta.g === 'TERRENO_PRUEBA_puntos25', `DWG guardado y vuelto a abrir: ${vuelta.f}, los mismos 25 puntos COGO, su grupo y las capas ${vuelta.capas.join(', ')}`);
     await foto('28-dwg-guardado');
 
     // plegar y desplegar la lista de capas de un archivo (no cambia lo que se ve)

@@ -635,7 +635,7 @@ console.log('DWG (LibreDWG)');
       const pg = obj('AECC_POINT_PG'), nums = new Set(n25.puntos.map((q) => q.numero));
       ok(pg.length === 2 && esGrupoTotal(...pg[0].slice(0, 2)) && !esGrupoTotal(...pg[1].slice(0, 2)) && pg.every((q) => leerMiembrosGrupo(q[0], q[1], nums)?.length === 25) && nombre(pg[0]) === '_Todos los puntos' && nombre(pg[1]) === 'TERRENO_PRUEBA_puntos',
         'Los dos grupos de puntos: el de todos los puntos y «TERRENO_PRUEBA_puntos», con sus 25 puntos');
-      ok(leerMiembrosGrupo(pg[1][0], pg[1][1], new Set([1, 2, 3])) === null, 'Un grupo con puntos que no están en el dibujo no se da por bueno');
+      ok(leerMiembrosGrupo(pg[1][0], pg[1][1], new Set([901, 902])) === null && leerMiembrosGrupo(pg[1][0], pg[1][1], new Set([1, 2, 3])).join() === '1,2,3', 'Un grupo sin ningún punto del dibujo no se da por bueno; si quedan unos pocos, se devuelven esos');
       const quedan = new Set([...nums].filter((k) => ![4, 12, 25].includes(k)));
       ok(leerMiembrosGrupo(pg[1][0], pg[1][1], quedan)?.sort((p, q) => p - q).join() === [...quedan].sort((p, q) => p - q).join(), 'Si el grupo guarda puntos ya borrados, se devuelven los que quedan');
       Mx.dwg_free(d);
@@ -1139,6 +1139,92 @@ console.log('Guardar en DWG (V0.9.0 a V0.9.5)');
   ok(!aviso('Obra Ñ 2') && /«Topografia»/.test(aviso(' STANDARD ')) && /«a_b»/.test(aviso('a/b')) && /«Topografia»/.test(aviso('')), 'COGO: un nombre de estilo que no vale se cambia y se avisa');
   const roto = await escribirDwg(wasm, n.datos.slice(0, -5)).then(() => '', (e) => e.message);
   ok(roto === 'Escritor de DWG: Dibujo incompleto', `Un dibujo cortado da error, no un DWG a medias: ${roto}`);
+}
+
+console.log('Grupos de puntos de Civil 3D (V0.11.0)');
+{
+  const { prepararDwg, escribirDwg } = await imp('escritores/dwg.js'), { leerDwg } = await imp('lectores/dwg.js'), { gruposDePuntos } = await imp('escritores/grupos.js');
+  const { conComodines, cumpleAlguno, gruposDeTexto, patronSencillo, textoDeGrupos } = await imp('nucleo/grupos.js');
+  const V = path.join(AQUI, '..', 'fuente', 'vendor'), wasm = fs.readFileSync(path.join(V, 'escritor-dwg', 'escritor-dwg.wasm'));
+  const { default: crear } = await import(pathToFileURL(path.join(V, 'libredwg-web', 'libredwg-web.js')).href);
+  const rec = { wasm: fs.readFileSync(path.join(V, 'libredwg-web', 'libredwg-web.wasm')), crear }, local = { fam: 'local' };
+  const capa = (codigos, x0 = 440000) => ({ nombre: 'p', color: '#ff8800', visible: true, lineas: [], poligonos: [], textos: [], tin: null,
+    puntos: { xyz: Float64Array.from(codigos.flatMap((_, i) => [x0 + i, 4470000 + i % 3, 600])), attr: codigos.map((codigo, i) => ({ punto: String(i + 1), codigo })) } });
+  const abrir = async (datos) => leerDwg(await escribirDwg(wasm, datos), 'g.dwg', rec);
+  const guardar = async (capas, op) => { const p = prepararDwg(capas, { insunits: 6, cogo: true, ...op }); return { ...p, a: await abrir(p.datos) }; };
+  const otraVez = (as, op) => { const p = prepararCapas([].concat(as), () => true, local, null, { sinDibujos: true }); return guardar(p.capas, { grupoCodigo: true, grupos: p.grupos, ...op }); };
+  const ver = (a) => (a.meta.grupos || []).map((g) => `${g.nombre}:${[...g.numeros].sort((x, y) => x - y).join('.')}${g.patrones ? '=' + g.patrones.join('|') : ''}`).sort().join(' ');
+
+  ok(cumpleAlguno(['CP*'], 'cpa 1') && !cumpleAlguno(['CP*'], 'ACP') && cumpleAlguno(['T?AGUA'], 'T.AGUA') && !cumpleAlguno(['A-1'], 'A-12') && cumpleAlguno(['a(b)+$'], 'A(B)+$') && conComodines("a#b,c'd") === 'a?b?c?d' && patronSencillo('CP*') && !patronSencillo('C#'), 'Patrones de descripción: * y ?, sin distinguir mayúsculas; los signos especiales de Civil 3D pasan a ?');
+  const g = await guardar([capa(['BOR', 'bor', 'ÑANDÚ', 'T.AGUA', '', ' BOR ', 'UNO', 'BOR'])], { grupoCodigo: true });
+  ok(ver(g.a) === 'BOR:1.2.6.8=BOR T.AGUA:4=T?AGUA UNO:7=UNO ÑANDÚ:3=ÑANDÚ' && g.avisos.some((t) => t === '4 grupos de puntos de Civil 3D.'), `Un grupo por código, también los de un solo punto; el punto sin código no va a ninguno: ${ver(g.a)}`);
+  ok(!(await guardar([capa(['A'])], {})).a.meta.grupos && !(await guardar([capa(['', ''])], { grupoCodigo: true })).a.meta.grupos, 'Sin la opción o sin códigos no se crea ninguno');
+  const choque = await guardar([capa(['T.A', 'T-A', 'T.A', 'A*', 'AB'])], { grupoCodigo: true });
+  ok(ver(choque.a) === 'A*:4 AB:5=AB T-A:2=T-A T.A:1.3', `Si el patrón cogiera también otro código, el grupo va por números: ${ver(choque.a)}`);
+  const raros = await guardar([capa(['_All Points', '_Todos los puntos', 'x'.repeat(300)])], { grupoCodigo: true });
+  ok(raros.a.meta.grupos.map((q) => q.nombre.length).sort().join() === '20,255,26' && raros.avisos.some((t) => /^Con otro nombre/.test(t)), 'Un código que se llama como el grupo de todos los puntos o demasiado largo cambia de nombre, y se avisa');
+  // volver a exportar: los mismos grupos, sin repetir
+  const v = await otraVez(g.a);
+  ok(ver(v.a) === ver(g.a), 'Al abrir y volver a exportar salen los mismos grupos, una vez cada uno');
+  // los de un dibujo real: por números, y con los puntos en dos grupos
+  const real = await leerDwg(M('civil3d_prueba.dwg'), 'civil3d_prueba.dwg', rec), rv = await otraVez(real);
+  ok(ver(rv.a) === ver(real) && ver(real).startsWith('TERRENO_PRUEBA_puntos:1.2.3.') && !(await otraVez(real, { grupos: null })).a.meta.grupos, 'El grupo de un DWG de Civil 3D se conserva con sus 25 puntos; si no se quiere, no');
+  const previos = (o) => new Map(Object.entries(o).map(([nombre, patrones]) => [nombre.toLowerCase(), { nombre, patrones }]));
+  const P = (numero, descripcion, ...grupos) => ({ numero, descripcion, grupos }), corto = (r) => r.lista.map((q) => `${q.nombre}=${(q.patrones || q.numeros).join('|')}`).join(' ');
+  const varios = gruposDePuntos([P(1, 'CPA', 'Superficie', 'CPA'), P(2, 'CPB', 'Superficie'), P(3, 'CPA'), P(4, 'H')], { porCodigo: true, previos: previos({ Superficie: ['CP*'], CPA: null }) });
+  ok(corto(varios) === 'Superficie=CP* CPA=1 CPA (código)=CPA CPB=CPB H=H', `Los del dibujo conservan su regla o sus números; si uno se llama como un código y no tiene sus puntos, salen los dos: ${corto(varios)}`);
+  const dos = await otraVez([g.a, (await guardar([capa(['BOR', 'Z'], 440500)], { grupoCodigo: true })).a]);
+  ok(/^BOR:1\.2\.6\.8\.9=BOR /.test(ver(dos.a)) && dos.a.meta.grupos.length === 5, `Dos archivos con el mismo grupo lo juntan, con los números definitivos: ${ver(dos.a)}`);
+  const coma = await otraVez((await (async () => { const p = prepararDwg([capa(['A, B', 'A', 'B'])], { insunits: 6, cogo: true, grupoCodigo: true }); return abrir(p.datos); })()));
+  ok(coma.a.meta.grupos.map((q) => q.nombre).sort().join('/') === 'A/A, B/B', 'Un nombre de grupo con comas no se parte');
+  // listas de números muy salteadas
+  const salto = (n, cod) => gruposDePuntos(Array.from({ length: n }, (_, i) => P(2 * i + 1, cod(i), 'G')), { previos: previos({ G: null }) }), s1 = salto(255, () => ''), s2 = salto(256, () => ''), s3 = salto(256, () => 'EJE');
+  ok(s1.lista[0].numeros.length === 255 && !s2.lista.length && /sin crear.*«G»/.test(s2.avisos.join()) && corto(s3) === 'G=EJE', 'Con más de 255 tramos de números, el grupo va por sus códigos si se puede; si no, no se crea y se avisa');
+  const pares = capa(Array.from({ length: 765 }, () => 'X')); pares.puntos.attr.forEach((t, i) => { if (i % 3) Object.assign(t, { origen: 'Civil 3D', grupo: 'G' }); });
+  const limite = await guardar([pares], { grupos: previos({ G: null }) });
+  ok(limite.a.meta.grupos[0].numeros.length === 510, 'Con 255 tramos, el DWG lleva todos los puntos del grupo');
+  // arreglos del repaso
+  const ampliado = gruposDePuntos([P(1, 'BOR', 'BOR'), P(2, 'BOR')], { porCodigo: true, previos: previos({ BOR: ['BOR'], Arquetas: ['ARQ*'] }) });
+  ok(corto(ampliado) === 'BOR=BOR Arquetas=ARQ*' && !ampliado.avisos.some((t) => /otro nombre/.test(t)), 'Un punto nuevo con el código de un grupo del dibujo no lo repite; un grupo vacío con regla se conserva');
+  const salteado = gruposDePuntos(Array.from({ length: 1200 }, (_, i) => (i % 2 ? P(i, 'T.AGUA', 'T.AGUA') : P(i + 5000, 'X'))), { porCodigo: true, previos: previos({ 'T.AGUA': null }) });
+  ok(corto(salteado) === 'T.AGUA=T?AGUA X=X' && salteado.avisos.length === 1, 'Un grupo del dibujo que no cabe por números sale por su código, sin avisar de que falta');
+  const t0 = performance.now(), grande = Array.from({ length: 200000 }, (_, i) => P(i + 1, 'A', 'A'));
+  ok(corto(gruposDePuntos(grande, { porCodigo: true, previos: previos({ A: null }) })).length > 1e6 && performance.now() - t0 < 5000 && /501 códigos distintos/.test(gruposDePuntos(Array.from({ length: 501 }, (_, i) => P(i + 1, 'K' + i)), { porCodigo: true }).avisos.join()), 'Con 200.000 puntos no se para, y con más de 500 códigos no se crean grupos por código');
+  const enTexto = (...l) => gruposDeTexto(textoDeGrupos(l)).join('|');
+  ok(enTexto('A, B', 'A', 'B') === 'A, B|A|B' && enTexto('«x»', 'y') === '«x»|y' && textoDeGrupos(['A', 'B']) === 'A, B' && !gruposDeTexto(undefined).length, 'Los grupos de un punto se escriben en un texto y se vuelven a separar igual, también con comas');
+  const cotas = await guardar([{ ...capa(['A', 'A', 'B', 'C', 'C']), puntos: { xyz: Float64Array.from([0, 10, NaN, 5, 0, 5, 0, 0, NaN, 0, 0, 0, 3, 3, 1]), attr: ['A', 'A', 'B', 'C', 'C'].map((codigo, i) => ({ punto: String(i + 1), codigo })) } }], { grupoCodigo: true });
+  ok(ver(cotas.a) === 'A:1.2=A B:3=B C:4.5=C', `Se leen los grupos con puntos sin cota o en el 0,0: ${ver(cotas.a)}`);
+  const { fusionarPuntos: fusionar } = await imp('escritores/comun.js'), con = (grupo) => ({ ...capa(['A']), puntos: { xyz: Float64Array.of(1, 2, 3), attr: [{ punto: '1', codigo: 'A', grupo, origen: 'Civil 3D' }] } });
+  ok(fusionar([con('Bases'), con('Replanteo, Bases')]).capas[0].puntos.attr[0].grupo === 'Bases, Replanteo', 'Al unir duplicados, el punto queda en los grupos de todos');
+  // arreglos del segundo repaso
+  ok(enTexto('A', 'A, B', 'C') === 'A|A, B|C' && enTexto('Norte, Sur', 'B, C') === 'Norte, Sur|B, C', 'Un grupo con comas también se separa bien si no es el primero');
+  const duda = await guardar([capa(['ARB?', 'ARBX', 'T?'])], { grupoCodigo: true });
+  ok(ver(duda.a) === 'ARB?:1 ARBX:2=ARBX T?:3=T?', `Un código con «?» no coge los puntos de otros: ${ver(duda.a)}`);
+  const pG = prepararCapas([g.a], () => true, local, null), sinCogo = prepararDwg(pG.capas, { insunits: 6, grupoCodigo: true, grupos: pG.grupos });
+  ok(pG.grupos.size === 4 && !sinCogo.avisos.some((t) => /grupo/.test(t)) && !(await abrir(sinCogo.datos)).meta.grupos, 'Sin puntos COGO no se escriben grupos ni se dice que los hay');
+  const mdt = { ...capa(['A']), puntos: { xyz: Float64Array.of(1, 2, 3), attr: [{ punto: '9', codigo: 'A', origen: 'MDT' }] } };
+  const unido = await guardar(fusionar([mdt, con('Bases')]).capas, { grupos: previos({ Bases: null }) });
+  ok(ver(unido.a) === 'Bases:9', `Un punto de Civil 3D unido a otro que no lo es conserva su grupo: ${ver(unido.a)}`);
+  const ajeno = await guardar([con('Bases'), { ...capa(['B']), puntos: { xyz: Float64Array.of(9, 9, 9), attr: [{ punto: '20', codigo: 'B', grupo: 'Bases' }] } }], { grupos: previos({ Bases: null }) });
+  ok(ver(ajeno.a) === `Bases:${con('Bases').puntos.attr[0].punto}`, `El atributo «grupo» de un punto que no es de Civil 3D no lo mete en un grupo: ${ver(ajeno.a)}`);
+  const vacia = await guardar([capa(['A'])], { grupoCodigo: true, grupos: previos({ Arquetas: null, A: null }) });
+  ok(ver(vacia.a) === 'A:1=A' && vacia.avisos.some((t) => /no se exporta ninguno.*«Arquetas»\.$/.test(t)), 'Se avisa del grupo que no se puede conservar por no tener puntos ni regla');
+  const { DatosCivil } = await imp('lectores/civil.js'), { patronesDeConsulta } = await imp('lectores/cogo.js');
+  {
+    // la consulta de un grupo, y la misma como si fuera por el nombre del punto (0x10 en vez de 0x50)
+    const M = await crear({ wasmBinary: rec.wasm, print() {}, printErr() {} }); M.FS.writeFile('a.dwg', new Uint8Array(await escribirDwg(wasm, prepararDwg([capa(['BOR'])], { insunits: 6, cogo: true, grupoCodigo: true }).datos)));
+    const d = M.dwg_read_file('a.dwg').data, cl = Array.from({ length: M.dwg_get_num_classes(d) }, (_, i) => M.dwg_get_class(d, i)?.dxfname), qs = [];
+    for (let i = 0; i < M.dwg_get_num_objects(d); i++) { const o = M.dwg_get_object(d, i); if (o && cl[M.dwg_object_get_type(o) - 500] === 'AECC_QUERY_STATEMENT') { const q = M.dwg_object_get_unknown_bits(o); qs.push([Uint8Array.from(q.data), q.numbits]); } }
+    const q = qs.find((x) => patronesDeConsulta(...x, { utf16: true })), nombre = q[0].slice(), pos = 18 + 34 + 9 + 10 + 7 + 3 + 1; nombre[pos >> 3] ^= 0x80 >> (pos & 7);
+    ok(patronesDeConsulta(...q, { utf16: true }).join() === 'BOR' && patronesDeConsulta(nombre, q[1], { utf16: true }) === null && patronesDeConsulta(...q, { utf16: false }) === null && new DatosCivil('AC1018').op.utf16 === false, 'Una regla por el nombre del punto no se toma por una de la descripción');
+  }
+  const t1 = performance.now();
+  ok(!cumpleAlguno(['*?'.repeat(200) + 'z'], 'a'.repeat(3000)) && performance.now() - t1 < 1000 && cumpleAlguno(['*B*?C*'], 'abxbyc') && !cumpleAlguno(['A?'], 'a') && cumpleAlguno(['*'], ''), 'Un patrón con muchos comodines no bloquea la lectura');
+  // muchos grupos seguidos: cada uno con su nombre. Y un grupo vacío
+  const n60 = await guardar([capa(Array.from({ length: 300 }, (_, i) => 'C' + i % 60))], { grupoCodigo: true });
+  ok(n60.a.meta.grupos.length === 60 && n60.a.meta.grupos.every((q) => q.patrones?.join() === q.nombre && q.numeros.length === 5), '60 grupos: cada uno con su nombre, su regla y sus puntos');
+  const vacio = (await abrir(Uint8Array.from([...g.datos, 9, 0, 0, 0, 0, 1, 0, 0, 0, 86, 2, 1, 0, 0, 0, 99, 0, 0, 0])));
+  ok(vacio.meta.grupos.some((q) => q.nombre === 'V' && !q.numeros.length) && !vacio.avisos.some((t) => /sin leer/.test(t)), 'Un grupo vacío se lee como vacío');
 }
 
 console.log('Dibujo');

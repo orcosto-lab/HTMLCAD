@@ -5,10 +5,12 @@
 import { hexAAci } from '../nucleo/aci.js';
 import { normalizar } from '../nucleo/angulos.js';
 import { recuento } from '../nucleo/modelo.js';
+import { gruposDeTexto } from '../nucleo/grupos.js';
 import { enUnaLinea } from '../nucleo/texto.js';
 import { UNIDADES } from '../nucleo/unidades.js';
 import { codigoDe, numeroDe } from './comun.js';
 import { ATRIBUTOS, plural, prepararCad, recorrerCad } from './cad.js';
+import { descripcionDe, gruposDePuntos } from './grupos.js';
 
 /** Nombre de capa válido en un DWG: sin los signos que AutoCAD no admite, y de 255 caracteres como mucho. */
 // eslint-disable-next-line no-control-regex -- los caracteres de control tampoco valen
@@ -100,7 +102,8 @@ const minMax = (l) => l.reduce((r, v) => [Math.min(r[0], v), Math.max(r[1], v)],
 
 /**
  * Prepara el dibujo para el WASM. op: las de escribirDxf y además cogo (puntos COGO de Civil 3D, con el código como
- * descripción), estiloCogo (como ESTILO_COGO) e insunits (con los números de AutoCAD).
+ * descripción), estiloCogo (como ESTILO_COGO), grupoCodigo (un grupo de puntos por código), grupos (los de los dibujos abiertos,
+ * de prepararCapas, si se conservan) e insunits (con los números de AutoCAD).
  * Todas las medidas de op van en las unidades del dibujo. Devuelve { datos: Uint8Array, cuenta, avisos }.
  */
 export function prepararDwg(capas, op = {}) {
@@ -108,7 +111,7 @@ export function prepararDwg(capas, op = {}) {
   op = { ...op, bloques };
   const P = prepararCad(capas, op, { nombreCapa: nombreCapaDwg, max: 255 }), b = new Binario();
   const z0 = (z) => (isFinite(z) ? z : 0);
-  b.u32(5); b.u8(op.insunits || 0); b.f64(h, P.extension[0], P.extension[1], P.extension[3], P.extension[4]);
+  b.u32(6); b.u8(op.insunits || 0); b.f64(h, P.extension[0], P.extension[1], P.extension[3], P.extension[4]);
 
   const nCapa = new Map([['0', 0], ...[...P.colores.keys()].map((nm, i) => [nm, i + 1])]);
   b.u32(P.colores.size);
@@ -153,9 +156,18 @@ export function prepararDwg(capas, op = {}) {
   const nums = numerarCogo(cogo.map((p) => p.at));
   cogo.forEach(({ capa, x, y, z, at }, i) => {
     const { numero, nombre } = nums.lista[i];
-    elemento(6, capa); b.u32(numero); b.f64(x, y, z); b.texto(codigoDe(at, '')); b.texto(nombre);
+    elemento(6, capa); b.u32(numero); b.f64(x, y, z); b.texto(descripcionDe(codigoDe(at, ''))); b.texto(nombre);
   });
-  const avisos = [...nums.avisos, ...av, ...P.avisosCapas('el DWG', ': en un DWG no puede haber dos nombres iguales ni signos como / : * ?')];
+  // sin puntos COGO no hay grupos: tampoco los del dibujo que tienen regla
+  const { lista: grupos, avisos: deGrupos } = !cogo.length ? { lista: [], avisos: [] } : gruposDePuntos(cogo.map(({ at }, i) => ({
+    numero: nums.lista[i].numero, descripcion: descripcionDe(codigoDe(at, '')), grupos: op.grupos && at?.origen === 'Civil 3D' ? gruposDeTexto(at.grupo) : null,
+  })), { porCodigo: !!op.grupoCodigo, previos: op.grupos });
+  for (const g of grupos) {
+    const l = g.patrones || g.numeros;
+    b.u8(9); b.u32(0); b.texto(g.nombre); b.u8(g.patrones ? 1 : 2); b.u32(l.length);
+    for (const v of l) { if (g.patrones) b.texto(v); else b.u32(v); }
+  }
+  const avisos = [...nums.avisos, ...deGrupos, ...av, ...P.avisosCapas('el DWG', ': en un DWG no puede haber dos nombres iguales ni signos como / : * ?')];
   if (cogo.length && estilo !== String(e.nombre ?? '').trim()) avisos.push(`El estilo de los puntos COGO se llama «${estilo}»: el nombre elegido no vale en Civil 3D.`);
   if (cogo.length && imperial) avisos.push('Dibujo en pies o pulgadas: la etiqueta de los puntos COGO sale con las medidas de Civil 3D, no con las elegidas.');
   if (cogo.length && muchos) avisos.push(`Más de ${MAX_DIBUJOS.toLocaleString('es-ES')} puntos COGO: van sin el dibujo de su etiqueta. En Civil 3D se ven igual; en OpenCAD Studio, sin etiqueta.`);

@@ -1,5 +1,21 @@
 # Versiones
 
+## 0.11.1 — 31/12/2026
+
+Arreglos en los grupos de puntos de Civil 3D, en casos poco habituales:
+
+- Un punto en varios grupos conserva también el que lleva comas en el nombre, y el de un punto duplicado que se une a otro de distinto origen.
+- Un código con «?» ya no mete en su grupo los puntos de otro código parecido.
+- Una regla por el nombre del punto ya no se toma por una regla por la descripción, y una descripción con espacios al final no saca el punto de su grupo.
+- Se avisa de los grupos que no se pueden conservar por no tener puntos en lo exportado, y ya no se anuncian grupos cuando no hay puntos COGO.
+- Una regla con muchos comodines no bloquea la apertura del dibujo.
+
+## 0.11.0 — 31/12/2026
+
+- Exportar a DWG con puntos COGO: crea un grupo de puntos de Civil 3D por código. El grupo busca los puntos por su descripción, así que un punto añadido después con ese código le corresponde.
+- Los grupos de puntos de un DWG de Civil 3D se conservan al volver a exportar: con su regla si es por descripción (DWG 2007 y posteriores) y, si no, con sus números de punto. No se conservan su descripción ni sus estilos. Un grupo por números muy salteados (más de 255 tramos) no se puede crear, y se avisa.
+- Al abrir un DWG se leen todos los grupos de puntos, también los vacíos y los de un solo punto. Antes algunos pequeños no se leían, y con muchos grupos se podía cambiar el nombre de uno por el de otro.
+
 ## 0.10.4 — 31/12/2026
 
 - Exportar: si el formato o las opciones elegidas no llevan todos los datos (por ejemplo, un DXF sin los números de los puntos), lo que tenía cambios sin guardar sigue así, conserva su copia automática y se dice qué falta.

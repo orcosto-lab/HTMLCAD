@@ -1,8 +1,9 @@
 // Datos propios de los objetos de Civil 3D de un DWG: puntos COGO, grupos de puntos y superficies.
 // lectores/dwg.js entrega cada objeto con anotar() y, tras leerlos todos, leer() los descifra; lectores/dxf.js los usa en
 // lugar del dibujo guardado de cada entidad, y avisosCivil() dice qué se ha leído y qué no.
-import { consultaDeGrupo, esGrupoTotal, leerMiembrosGrupo, leerNodoPuntos, lista, nombreDeConsulta, numeroDeEntidad } from './cogo.js';
+import { consultaDeGrupo, esGrupoTotal, leerMiembrosGrupo, leerNodoPuntos, lista, nombreDeConsulta, numeroDeEntidad, patronesDeConsulta } from './cogo.js';
 import { leerSuperficie } from './superficies.js';
+import { cumpleAlguno, patronSencillo, textoDeGrupos } from '../nucleo/grupos.js';
 
 export class DatosCivil {
   constructor(ver) {
@@ -47,30 +48,43 @@ function puntosCogo(numeros, deCivil, op) {
 }
 
 /**
- * Grupos de puntos con su nombre, que está en la consulta a la que apunta cada uno: { grupos: [{ nombre, numeros }], sinLeer }.
+ * Grupos de puntos con su nombre, que está en la consulta a la que apunta cada uno:
+ * { grupos: [{ nombre, numeros, patrones }], sinLeer }. patrones: su regla, si es por descripción (o null).
+ * Cada punto queda con los suyos en `grupo` (ver textoDeGrupos).
  * El de todos los puntos no se devuelve: no distingue ninguno.
  */
 function gruposDePuntos(deCivil, porNumero, op) {
+  const cuantos = new Map(); // descripción → puntos que la tienen
+  for (const p of porNumero.values()) cuantos.set(p.descripcion, (cuantos.get(p.descripcion) || 0) + 1);
   const numeros = new Set(porNumero.keys()), grupos = [], sinLeer = [];
-  const consultas = new Map(deCivil.AECC_QUERY_STATEMENT.map((q) => [q.handle, q]));
+  const consultas = new Map(deCivil.AECC_QUERY_STATEMENT.map((q) => [q.handle, q])), nodos = new Set(deCivil.AECC_POINT_NODE.map((n) => n.handle));
   for (const pg of deCivil.AECC_POINT_PG) {
-    let nombre = null, miembros = null;
+    let nombre = null, miembros = null, patrones = null;
     try {
       if (esGrupoTotal(pg.u8, pg.numbits, op)) continue;
-      const q = consultas.get(consultaDeGrupo(pg.u8, pg.numbits, pg.handle, consultas));
+      const q = consultas.get(consultaDeGrupo(pg.u8, pg.numbits, pg.handle, consultas, nodos));
       nombre = q ? nombreDeConsulta(q.u8, q.numbits, op) : null;
       miembros = leerMiembrosGrupo(pg.u8, pg.numbits, numeros);
+      if (q && miembros) patrones = reglaPorDescripcion(patronesDeConsulta(q.u8, q.numbits, op, miembros.length > 0), miembros, porNumero, cuantos);
     } catch { /* se cuenta como no leído */ }
     if (!nombre || !miembros) { sinLeer.push(nombre); continue; }
-    grupos.push({ nombre, numeros: miembros });
-    const juntos = new Map([[undefined, nombre]]); // grupos que ya tiene el punto → con este: los puntos iguales comparten el texto
+    grupos.push({ nombre, numeros: miembros, patrones });
+    const juntos = new Map([[undefined, textoDeGrupos([nombre])]]); // grupos que ya tiene el punto → con este: los puntos iguales comparten el texto
     for (const n of miembros) {
       const p = porNumero.get(n);
-      if (!juntos.has(p.grupo)) juntos.set(p.grupo, `${p.grupo}, ${nombre}`);
+      if (!juntos.has(p.grupo)) juntos.set(p.grupo, `${p.grupo}, ${textoDeGrupos([nombre])}`);
       p.grupo = juntos.get(p.grupo);
     }
   }
   return { grupos, sinLeer };
+}
+
+/** Los patrones, si con la descripción de los puntos (sin espacios alrededor: así se exporta) dan justo los miembros del grupo; si no, null. */
+function reglaPorDescripcion(patrones, miembros, porNumero, cuantos) {
+  if (!patrones?.length || !patrones.every(patronSencillo)) return null;
+  const si = new Set([...cuantos.keys()].filter((d) => cumpleAlguno(patrones, d.trim())));
+  const todos = [...si].reduce((n, d) => n + cuantos.get(d), 0);
+  return todos === miembros.length && miembros.every((n) => si.has(porNumero.get(n).descripcion)) ? [...new Set(patrones)] : null;
 }
 
 /** Avisos tras cargar los datos: grupos, puntos del dibujo que no se han cargado y superficies no leídas. */
@@ -86,7 +100,7 @@ function avisosCogo(cogo, archivo) {
   if (grupos.length) avisos.push(`Grupos de puntos de Civil 3D: ${grupos.map((g) => `«${g.nombre}» (${g.numeros.length})`).join(', ')}.`);
   if (sinLeer.length) {
     const nombres = sinLeer.filter(Boolean);
-    avisos.push(`${sinLeer.length} grupo${sinLeer.length > 1 ? 's' : ''} de puntos de Civil 3D sin leer (los vacíos o con un solo punto no se reconocen)${nombres.length ? `: «${nombres.join('», «')}»` : ''}.`);
+    avisos.push(`${sinLeer.length} grupo${sinLeer.length > 1 ? 's' : ''} de puntos de Civil 3D sin leer${nombres.length ? `: «${nombres.join('», «')}»` : ''}.`);
   }
   const handles = new Set(archivo.capas.flatMap((c) => (c.puntos.attr || []).map((t) => t?.handle)));
   const cargados = new Set([...porHandle].filter(([h]) => handles.has(h)).map(([, p]) => p));

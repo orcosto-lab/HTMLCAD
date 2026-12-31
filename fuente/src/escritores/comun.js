@@ -1,6 +1,7 @@
 // Preparación común para exportar: capas elegidas, pasadas al sistema de destino.
 import { esConocido, etiqueta, iguales, metrosAUnidades, transformador } from '../nucleo/crs.js';
 import { CAMPOS_CODIGO, codigoDe, numeroDe, transformarCapa } from '../nucleo/modelo.js';
+import { gruposDeTexto, textoDeGrupos } from '../nucleo/grupos.js';
 import { nombreUnidades, UNIDADES } from '../nucleo/unidades.js';
 
 /**
@@ -53,18 +54,20 @@ export function datosPerdidos(capas, o, transforma = false) {
 /**
  * archivos: [archivo]; filtro(capa, archivo) → bool; destino: sistema; supuesto: sistema que se asume para
  * los archivos sin sistema (el de la vista); op: { enMetros: no hacer caso de las
- * unidades que digan tener; sinDibujos: ver quitarDibujos }. Devuelve { capas: [capa transformada], avisos, insunits, porMetro, porMetroZ }:
+ * unidades que digan tener; sinDibujos: ver quitarDibujos }. Devuelve { capas: [capa transformada], avisos, insunits, porMetro, porMetroZ, grupos }:
  * insunits son las unidades en que quedan, con los números de AutoCAD (6 metros; 0 si van en grados o hay varias), y
  * porMetro, cuántas caben en un metro, en planta y en cota: toda medida en metros que vaya al dibujo se multiplica por él.
+ * grupos son los de puntos de Civil 3D de esos archivos: Map nombre en minúsculas → { nombre, patrones: su regla, o null }.
  */
 export function prepararCapas(archivos, filtro, destino, supuesto, { enMetros = false, sinDibujos = false } = {}) {
-  const capas = [], avisos = [];
+  const capas = [], avisos = [], grupos = new Map();
   const unidades = new Set(); // 0: grados
   let conArcos = false;
   for (const a of archivos) {
     let elegidas = a.capas.filter((c) => filtro(c, a));
     if (!elegidas.length) continue;
     if (sinDibujos) elegidas = quitarDibujos(elegidas);
+    juntarGrupos(grupos, a.meta);
     const origen = esConocido(a.crs) ? a.crs : supuesto;
     let f = null;
     if (!esConocido(destino) || !esConocido(origen)) {
@@ -91,7 +94,16 @@ export function prepararCapas(archivos, filtro, destino, supuesto, { enMetros = 
       : `Hay archivos con unidades distintas (${[...unidades].map(nombreUnidades).join(', ')}): se juntan sin convertirlas.`);
   }
   const unica = unidades.size === 1 ? [...unidades][0] : null, porMetroZ = UNIDADES[unica]?.porMetro ?? 1; // en grados la cota va en metros
-  return { capas, avisos, insunits: unica ?? 0, porMetro: unica === 0 ? metrosAUnidades({ fam: 'geo' }, 1) : porMetroZ, porMetroZ };
+  return { capas, avisos, insunits: unica ?? 0, porMetro: unica === 0 ? metrosAUnidades({ fam: 'geo' }, 1) : porMetroZ, porMetroZ, grupos };
+}
+
+/** Añade los grupos de puntos de un archivo. Si dos se llaman igual son uno, que solo conserva su regla si es la misma. */
+function juntarGrupos(g, meta) {
+  for (const { nombre, patrones } of meta?.grupos || []) {
+    const k = nombre.toLowerCase(), ya = g.get(k);
+    if (!ya) g.set(k, { nombre, patrones: patrones || null });
+    else if (String(ya.patrones) !== String(patrones)) ya.patrones = null;
+  }
 }
 
 export { codigoDe, numeroDe };
@@ -139,6 +151,9 @@ export function fusionarPuntos(capas, tol = 0.001, tolZ = 0.001) {
       attr = {};
       for (const q of g.m) if (q !== p) for (const [k, v] of Object.entries(at(q) || {})) if (k !== 'tipo' && k !== 'handle') attr[k] = v;
       Object.assign(attr, at(p));
+      // el punto que queda es de los grupos de Civil 3D de todos (y de Civil 3D: el atributo grupo de otros formatos es otra cosa)
+      const deGrupos = new Set(g.m.flatMap((q) => (at(q)?.origen === 'Civil 3D' ? gruposDeTexto(at(q).grupo) : [])));
+      if (deGrupos.size) Object.assign(attr, { grupo: textoDeGrupos([...deGrupos]), origen: 'Civil 3D' });
     }
     salida[p[0]].push({ k: p[1], z: zp, attr });
   }

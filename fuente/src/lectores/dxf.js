@@ -504,7 +504,7 @@ export function leerDxf(bytes, nombreArchivo, op = {}) {
           } else if (p) {
             // con la cruz a cota 0 la Z sale de la etiqueta: es la cota real y no se mueve con un bloque
             const [x, y, z0] = ap(M0, ...p.xyz), z = p.zEtiqueta ? p.xyz[2] : z0;
-            const at = { punto: p.numero, codigo: p.descripcion, ...(p.cota != null ? { cota: p.cota } : {}), origen: tp.origen, 'capa CAD': capa, ...(attr.handle ? { handle: attr.handle } : {}) };
+            const at = { punto: p.numero, codigo: p.descripcion, ...(p.cota != null ? { cota: p.cota } : {}), ...(datosNodo?.grupo ? { grupo: datosNodo.grupo } : {}), origen: tp.origen, 'capa CAD': capa, ...(attr.handle ? { handle: attr.handle } : {}) };
             capas.de(tp.capa).punto(x, y, z, at); r.ok++;
           } else r.mal++;
         }
